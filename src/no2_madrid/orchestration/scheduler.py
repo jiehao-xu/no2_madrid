@@ -1,130 +1,130 @@
+import logging
 
-from prefect import serve
-from prefect.schedules import Cron
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.executors.pool import ThreadPoolExecutor
 
-from no2_madrid.orchestration.ingestion_flow import (
-    traffic_realtime_flow,
-    traffic_historical_flow,
-    weather_realtime_flow,
-    weather_historical_flow,
-    air_quality_realtime_flow,
-    air_quality_historical_flow,
-    calendar_flow
+from no2_madrid.ingestion import (
+    traffic,
+    weather,
+    air_quality,
+    calendar
 )
 
 
-TIMEZONE = "Europe/Madrid"
+# Configuración de logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s"
+)
 
 
-def start_scheduler():
+def create_scheduler():
 
-    # ==========================================
-    # REALTIME
-    # ==========================================
-
-    traffic_realtime = traffic_realtime_flow.to_deployment(
-        name="realtime",
-        schedules=[
-            Cron(
-                "*/5 * * * *",
-                timezone=TIMEZONE
-            )
-        ],
-        concurrency_limit=1
-    )
-
-    weather_realtime = weather_realtime_flow.to_deployment(
-        name="realtime",
-        schedules=[
-            Cron(
-                "16,36,56 * * * *",
-                timezone=TIMEZONE
-            )
-        ],
-        concurrency_limit=1
-    )
-
-    air_quality_realtime = air_quality_realtime_flow.to_deployment(
-        name="realtime",
-        schedules=[
-            Cron(
-                "16,36,56 * * * *",
-                timezone=TIMEZONE
-            )
-        ],
-        concurrency_limit=1
+    scheduler = BlockingScheduler(
+        timezone="Europe/Madrid",
+        executors={
+            "default": ThreadPoolExecutor(4),
+            "historical": ThreadPoolExecutor(2)
+        },
+        job_defaults={
+            "max_instances": 1,
+            "coalesce": True,
+            "misfire_grace_time": 120
+        }
     )
 
     # ==========================================
-    # HISTORICAL
+    # INGESTA EN TIEMPO REAL
     # ==========================================
 
-    traffic_historical = traffic_historical_flow.to_deployment(
-        name="historical",
-        schedules=[
-            Cron(
-                "0 2 * * *",
-                timezone=TIMEZONE
-            )
-        ],
-        parameters={"start_year": 2023},
-        concurrency_limit=1
+    scheduler.add_job(
+        traffic.download_realtime,
+        trigger="cron",
+        minute="*/5",
+        id="traffic_realtime"
     )
 
-    weather_historical = weather_historical_flow.to_deployment(
-        name="historical",
-        schedules=[
-            Cron(
-                "0 3 * * *",
-                timezone=TIMEZONE
-            )
-        ],
-        parameters={"start_year": 2023},
-        concurrency_limit=1
+    scheduler.add_job(
+        weather.download_realtime,
+        trigger="cron",
+        minute="16,36,56",
+        id="weather_realtime"
     )
 
-    air_quality_historical = air_quality_historical_flow.to_deployment(
-        name="historical",
-        schedules=[
-            Cron(
-                "0 4 * * *",
-                timezone=TIMEZONE
-            )
-        ],
-        parameters={"start_year": 2023},
-        concurrency_limit=1
+    scheduler.add_job(
+        air_quality.download_realtime,
+        trigger="cron",
+        minute="16,36,56",
+        id="air_quality_realtime"
     )
 
     # ==========================================
-    # CALENDAR
+    # INGESTA HISTÓRICA
     # ==========================================
 
-    calendar = calendar_flow.to_deployment(
-        name="monthly",
-        schedules=[
-            Cron(
-                "0 5 1 * *",
-                timezone=TIMEZONE
-            )
-        ],
-        concurrency_limit=1
+    scheduler.add_job(
+        traffic.download_historical,
+        trigger="cron",
+        hour=2,
+        minute=0,
+        kwargs={"start_year": 2023},
+        id="traffic_historical",
+        executor="historical"
+    )
+
+    scheduler.add_job(
+        weather.download_historical,
+        trigger="cron",
+        hour=3,
+        minute=0,
+        kwargs={"start_year": 2023},
+        id="weather_historical",
+        executor="historical"
+    )
+
+    scheduler.add_job(
+        air_quality.download_historical,
+        trigger="cron",
+        hour=4,
+        minute=0,
+        kwargs={"start_year": 2023},
+        id="air_quality_historical",
+        executor="historical"
     )
 
     # ==========================================
-    # START
+    # CALENDARIO LABORAL
     # ==========================================
 
-    serve(
-        traffic_realtime,
-        weather_realtime,
-        air_quality_realtime,
-        traffic_historical,
-        weather_historical,
-        air_quality_historical,
-        calendar,
-        limit=7
+    scheduler.add_job(
+        calendar.download_calendar,
+        trigger="cron",
+        day=1,
+        hour=5,
+        minute=0,
+        id="calendar"
     )
+
+    return scheduler
+
+
+def main():
+
+    scheduler = create_scheduler()
+
+    logging.info("Iniciando scheduler de Madrid Air")
+
+    scheduler.print_jobs()
+
+    try:
+        scheduler.start()
+
+    except (KeyboardInterrupt, SystemExit):
+        logging.info("Deteniendo scheduler")
+
+        if scheduler.running:
+            scheduler.shutdown()
 
 
 if __name__ == "__main__":
-    start_scheduler()
+    main()
