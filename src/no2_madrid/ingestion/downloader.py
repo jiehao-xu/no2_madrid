@@ -3,6 +3,8 @@ import requests
 import re
 import hashlib
 
+from curl_cffi.requests.exceptions import RequestException as CurlRequestException
+
 from pathlib import Path
 from time import sleep
 from zipfile import is_zipfile
@@ -73,13 +75,15 @@ def validate_csv(content):
         raise ValueError("Se ha recibido HTML o XML")
 
 
-def get_content(url, validator=None, attempts=3):
+def get_content(url, validator=None, attempts=3, *, session=None):
+
+    client = session if session is not None else requests
 
     for attempt in range(1, attempts + 1):
 
         try:
 
-            response = requests.get(
+            response = client.get(
                 url,
                 timeout=(30, 120)
             )
@@ -94,7 +98,7 @@ def get_content(url, validator=None, attempts=3):
 
             return content
 
-        except (requests.RequestException, ValueError) as error:
+        except (requests.RequestException, CurlRequestException, ValueError) as error:
 
             print(
                 f"Intento {attempt}/{attempts} fallido: {error}"

@@ -3,6 +3,7 @@ import argparse
 import xml.etree.ElementTree as ET
 
 from datetime import datetime
+from curl_cffi.requests import Session
 
 from no2_madrid.ingestion.downloader import (
     PROJECT_ROOT,
@@ -57,10 +58,14 @@ def download_realtime():
 
     url = get_resource_url(REALTIME_ID, "XML")
 
-    content = get_content(
-        url,
-        validator=validate_xml
-    )
+    # Usar el perfil de conexion de Chrome para acceder al XML publico.
+    with Session(impersonate="chrome") as session:
+
+        content = get_content(
+            url,
+            validator=validate_xml,
+            session=session
+        )
 
     # Obtener la fecha de medición
     timestamp = get_measurement_date(content).strftime(
