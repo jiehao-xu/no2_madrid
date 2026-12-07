@@ -74,12 +74,27 @@ jobs:
         run: python scripts/smoke_api.py --output reports/ci/container-http.json
       - name: Verificar importación Linux de XGBoost
         run: docker exec no2-ci-api python -c "import xgboost; print(xgboost.__version__)"
+      - name: Probar arranque de Render con el paquete incluido
+        run: >-
+          docker run --detach --rm --name no2-ci-render
+          -p 127.0.0.1:10000:10000
+          -e PORT=10000 -e RENDER_EXTERNAL_HOSTNAME=no2-ci.onrender.com
+          -e NO2_API_ENVIRONMENT=production -e NO2_API_API_KEY
+          -e NO2_API_DOCS_ENABLED=false
+          -e NO2_API_BOOTSTRAP_BUNDLE=/app/artifacts/render/demo_bundle.zip
+          no2-madrid:ci
+      - name: Dashboard con datos reales de la instantánea
+        run: >-
+          python scripts/smoke_api.py --base-url http://127.0.0.1:10000
+          --expect-data --allow-archived-snapshot --output reports/ci/render-http.json
       - name: Logs y limpieza
         if: always()
         run: |
           mkdir -p reports/ci
           docker logs no2-ci-api > reports/ci/container.log 2>&1 || true
+          docker logs no2-ci-render > reports/ci/render-container.log 2>&1 || true
           docker stop no2-ci-api || true
+          docker stop no2-ci-render || true
       - name: Conservar evidencia del contenedor
         if: always()
         uses: actions/upload-artifact@v7

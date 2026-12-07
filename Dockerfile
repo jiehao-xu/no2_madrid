@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --group analysis --group dev
 COPY tests/ ./tests/
+COPY artifacts/ ./artifacts/
 COPY scripts/run_checks.py ./scripts/run_checks.py
 CMD ["uv", "run", "--no-sync", "python", "-W", "error", "scripts/run_checks.py"]
 
@@ -23,7 +24,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && groupadd --gid 1000 app && useradd --uid 1000 --gid app --no-create-home app
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
+COPY artifacts/render/ /app/artifacts/render/
+RUN mkdir -p /app/data && chown app:app /app/data
 USER app
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" || exit 1
-CMD ["uvicorn", "no2_madrid.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-proxy-headers"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8000')+'/health', timeout=3)" || exit 1
+CMD ["python", "-m", "no2_madrid.delivery.serve"]

@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: no2-madrid
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NO2_API_ENVIRONMENT
+        value: production
+      - key: NO2_API_API_KEY
+        generateValue: true
+      - key: NO2_API_DOCS_ENABLED
+        value: "false"
+      - key: NO2_API_ALLOWED_HOSTS
+        value: '["localhost","127.0.0.1"]'
+      # El dominio asignado se añade desde RENDER_EXTERNAL_HOSTNAME.
+      - key: NO2_API_PROCESSED_DIR
+        value: /app/data/processed
+      - key: NO2_API_BOOTSTRAP_BUNDLE
+        value: /app/artifacts/render/demo_bundle.zip
+      - key: NO2_API_DEPLOYMENT_MODE
+        value: snapshot
+      - key: AI_PROVIDER
+        value: google
+      - key: GOOGLE_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"

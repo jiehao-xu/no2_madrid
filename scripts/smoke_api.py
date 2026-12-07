@@ -10,6 +10,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import urllib.parse
 
 
 def main():
@@ -17,6 +18,7 @@ def main():
     parser.add_argument("--base-url",default="http://127.0.0.1:8000")
     parser.add_argument("--api-key-env",default="NO2_API_API_KEY")
     parser.add_argument("--expect-data",action="store_true")
+    parser.add_argument("--allow-archived-snapshot",action="store_true",help="Verificar fechas archivadas sin exigir observaciones de las últimas 48 h")
     parser.add_argument("--wait-seconds",type=int,default=45)
     parser.add_argument("--output",type=Path,default=Path("reports/ci/http.json"))
     args=parser.parse_args()
@@ -68,12 +70,20 @@ def main():
         if not agreement:
             raise RuntimeError("El panel y la API no muestran la misma predicción")
         if not dashboard["recent_observations"]:
-            raise RuntimeError("Faltan observaciones reales recientes en el panel")
+            if not args.allow_archived_snapshot or dashboard.get("deployment_mode") != "snapshot":
+                raise RuntimeError("Faltan observaciones reales recientes en el panel")
+            from datetime import timedelta
+            observed=datetime.fromisoformat(forecast["latest_observation_timestamp"])
+            query=urllib.parse.urlencode({"start":(observed-timedelta(hours=24)).isoformat(),"end":observed.isoformat()})
+            archived_status,archived_body,_=get("/observations?"+query)
+            if archived_status!=200 or not json.loads(archived_body).get("items"):
+                raise RuntimeError("Faltan observaciones archivadas para verificar la instantánea")
     elif status not in (200,404,503):
         raise RuntimeError(f"Respuesta incorrecta al consultar predicción: {status}")
     checks.append({"path":"/forecast","status":status})
     report={"checked_at":datetime.now(timezone.utc).isoformat(),"base_url":args.base_url,"passed":True,
-            "expected_data":args.expect_data,"dashboard_matches_backend":agreement,"checks":checks,
+            "expected_data":args.expect_data,"archived_snapshot_allowed":args.allow_archived_snapshot,
+            "dashboard_matches_backend":agreement,"checks":checks,
             "gemini_called":False,"note":"Prueba HTTP real; no sustituye la comprobación visual en navegador"}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(report,indent=2),encoding="utf-8")

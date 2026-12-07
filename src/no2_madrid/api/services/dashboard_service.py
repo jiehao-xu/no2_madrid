@@ -30,6 +30,8 @@ class DashboardService:
 
     def data(self):
         warnings = []
+        if self.settings.deployment_mode == "snapshot":
+            warnings.append("Demo con instantánea real: las fechas son las de los datos archivados. Este servicio no ejecuta la ingesta automática")
         forecast, observation = None, None
         try:
             forecast = self.forecasts.get_latest_forecast()
@@ -51,6 +53,7 @@ class DashboardService:
         recent = [row.model_dump(mode="json") for row in rows if row.timestamp >= self.now-timedelta(hours=48)]
         recent.reverse()
         return {"checked_at": self.now.replace(minute=0, second=0, microsecond=0).isoformat(),
+                "deployment_mode": self.settings.deployment_mode,
                 "forecast": forecast.model_dump(mode="json") if forecast is not None else None,
                 "observation": observation.model_dump(mode="json") if observation is not None else None,
                 "recent_observations": recent, "explanation": load_explanation(self.settings, forecast),

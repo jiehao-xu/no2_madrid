@@ -18,8 +18,11 @@ uv run --no-sync python -m uvicorn no2_madrid.api.main:app --host 127.0.0.1 --po
 ```
 
 Dashboard: **http://127.0.0.1:8000/**. API interactiva: `/docs` si está habilitada.
-Un clon limpio no contiene los datos ni el modelo: importar primero la instantánea
-real o reconstruir la pipeline según [reproducibilidad](docs/REPRODUCIBILIDAD.md).
+Para desplegar en Render: [configuración y pasos](docs/RENDER.md). El repositorio
+incluye `render.yaml`, el modelo congelado y una instantánea real versionada en
+`artifacts/`; el servicio restaura esos datos al arrancar y los identifica como demo.
+En un clon limpio, `data/processed` está vacío: importar la instantánea real de
+`artifacts/render/` o reconstruir la pipeline según [reproducibilidad](docs/REPRODUCIBILIDAD.md).
 La URL indicada es local; no se declara un despliegue público que no se ha realizado.
 
 | Entregable | Documento o comando |
@@ -784,7 +787,8 @@ incluye sólo el servicio API: el planificador debe ejecutarse por separado y
 actualizar ese directorio. Aunque las consultas usan `mode=ro`, SQLite puede
 necesitar crear archivos auxiliares WAL/SHM; el montaje permite esa escritura.
 En Linux, `NO2_API_UID`/`NO2_API_GID` deben coincidir con un usuario con permisos
-en el directorio compartido. Los datos no se incluyen en la imagen. El despliegue
+en el directorio compartido. La imagen incluye la instantánea de demo para Render;
+Compose utiliza por defecto los datos del volumen local, sin restaurarla. El despliegue
 requiere Docker Engine activo; crear los archivos de despliegue no publica un
 servicio externo ni configura el arranque automático del planificador.
 

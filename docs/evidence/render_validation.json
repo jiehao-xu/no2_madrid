@@ -1,0 +1,85 @@
+{
+  "checked_at": "2026-12-07T09:04:00.587270+00:00",
+  "scope": "Local Docker simulation of Render; not a remote deployment",
+  "tests": {
+    "started_at": "2026-12-07T09:00:38.689893+00:00",
+    "finished_at": "2026-12-07T09:01:02.862985+00:00",
+    "duration_seconds": 24.173,
+    "python": "3.13.15",
+    "platform": "Windows",
+    "commit": "4d813dcf54aeeddad8a11dc44f6ccee035c537c6",
+    "working_tree_dirty": true,
+    "tests_run": 118,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "failed_tests": [],
+    "scope": "Datos sintéticos de tests; sin claves, llamadas de Gemini ni reevaluación del test real de 2026"
+  },
+  "container": {
+    "passed": true,
+    "port": 10000,
+    "memory_limit": "512m",
+    "cpu_limit": 0.1,
+    "memory_usage": "110.9MiB / 512MiB",
+    "automatic_snapshot_restore": true,
+    "automatic_render_hostname": true,
+    "unknown_host_rejected": true,
+    "api_key_required": true,
+    "snapshot_label_visible": true,
+    "forecast_id": "22454f667ee5ed3fd313446dfc4069420537207c50a25845ff97bd0704a3dc2f",
+    "prediction": 29.292552947998047,
+    "is_stale": false
+  },
+  "http": {
+    "checked_at": "2026-12-07T09:02:44.718049+00:00",
+    "base_url": "http://127.0.0.1:60870",
+    "passed": true,
+    "expected_data": true,
+    "archived_snapshot_allowed": true,
+    "dashboard_matches_backend": true,
+    "checks": [
+      {
+        "path": "/health",
+        "status": 200,
+        "request_id": "14684146b12349febc3224c41a13c347"
+      },
+      {
+        "path": "/dashboard",
+        "status": 200,
+        "request_id": "24ddbafe1b0040fe8e3d6d1892ea82fc"
+      },
+      {
+        "path": "/assets/dashboard.js",
+        "status": 200,
+        "request_id": "5561f7b248224d3fafd86b847d510ff4"
+      },
+      {
+        "path": "/dashboard/data",
+        "status": 200,
+        "request_id": "c2a237623ae7488c9d77b5ce4774edcc"
+      },
+      {
+        "path": "/health/ready",
+        "status": 200,
+        "request_id": "f57766e813ce4e379c5f7a031be64a5a"
+      },
+      {
+        "path": "/forecast",
+        "status": 200
+      }
+    ],
+    "gemini_called": false,
+    "note": "Prueba HTTP real; no sustituye la comprobación visual en navegador"
+  },
+  "image_id": "sha256:36fdf67ca36f4ea88e40e2beed0e7f1ac2572e7d5acf534e75de64a7a74902b9",
+  "snapshot": {
+    "start_timestamp": "2026-11-09T09:00:00+00:00",
+    "end_timestamp": "2026-12-07T08:00:00+00:00",
+    "rows": 672,
+    "columns": 30,
+    "model_sha256": "127264937db10bc7230c293b130966c74424083ece153f920027fc644d9356f1"
+  },
+  "private_keys_included": false
+}

@@ -18,8 +18,9 @@ los datos completos, claves de Google ni acceso al test real de 2026.
 ## 2. Datos y modelo para la demo real
 
 `data/raw/`, `data/processed/` y `.env` se excluyen deliberadamente de Git.
-Por tanto, clonar el código no basta para tener los resultados históricos ni el
-modelo entrenado. Hay dos caminos explícitos.
+El modelo final y una instantánea de demo sí están disponibles en `artifacts/`.
+Para usarlos localmente hay que importar el paquete a un directorio procesado
+vacío; Render puede hacerlo automáticamente. Hay dos caminos explícitos.
 
 ### A. Instantánea operativa para la demo
 
@@ -34,16 +35,16 @@ reciente de 28 días, calendario, modelo congelado, pronósticos archivados,
 explicaciones disponibles y estado incremental portable. Se conservan las fechas
 originales. No incluye `.env`, claves, informes de navegador ni archivos brutos.
 
-Entregar **ambos archivos** como adjuntos de una release del mismo repositorio
-o mediante el canal de entrega del curso. No se inventa una URL de descarga:
-hasta que se adjunte el paquete, sólo existe como artefacto local.
+El paquete generado en `reports/` puede adjuntarse, con su checksum, a una release
+o al canal de entrega del curso. Para Render se incluye una copia versionable en
+`artifacts/render/`; se actualiza con `python scripts/prepare_render.py`.
 
 En un clon con `data/processed` vacío:
 
 ```powershell
 # Comparar con el SHA256 recibido por un canal de confianza.
-Get-FileHash demo_bundle.zip -Algorithm SHA256
-uv run --no-sync python -m no2_madrid.delivery.bundle import --input demo_bundle.zip
+Get-FileHash artifacts/render/demo_bundle.zip -Algorithm SHA256
+uv run --no-sync python -m no2_madrid.delivery.bundle import --input artifacts/render/demo_bundle.zip
 ```
 
 El importador rechaza rutas fuera del destino, miembros duplicados, exceso de
@@ -131,13 +132,16 @@ uv run --no-sync python scripts/smoke_api.py --expect-data
 
 La API abre el registro en lectura; el volumen permite los archivos auxiliares
 WAL/SHM de SQLite. En Linux, UID/GID del contenedor deben tener permisos sobre
-el directorio compartido. La imagen no contiene los datos ni las claves.
+el directorio compartido. La imagen incluye la instantánea de demo, pero nunca
+las claves ni el histórico completo. Ver [Render](RENDER.md) para restaurarla al
+arrancar mediante `NO2_API_BOOTSTRAP_BUNDLE`.
 
 ## 5. CI y evidencias
 
 El workflow [ci.yml](../.github/workflows/ci.yml) ejecuta tests en Linux y Windows,
-construye el wheel, construye la imagen y comprueba por HTTP un contenedor sin
-datos privados ni claves reales. Guarda artefactos de resultados durante 30 días.
+construye el wheel y la imagen, y comprueba por HTTP el contenedor tanto vacío
+como con la instantánea real incluida para Render, sin claves de Google.
+Guarda artefactos de resultados durante 30 días.
 Se activa con push, pull request o `workflow_dispatch` una vez publicado.
 
 La prueba de contenedor sin datos comprueba arranque y estados de ausencia;
