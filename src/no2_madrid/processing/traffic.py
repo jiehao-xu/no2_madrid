@@ -8,6 +8,7 @@ from pyarrow.parquet import read_schema
 from no2_madrid.processing.schemas import TRAFFIC_HOURLY_COLUMNS
 
 from zipfile import ZipFile
+from concurrent.futures import ThreadPoolExecutor
 
 from no2_madrid.processing.utils import (
     RAW_DIR,
@@ -20,12 +21,24 @@ HISTORICAL_DIR = RAW_DIR / "historical/traffic"
 REALTIME_DIR = RAW_DIR / "realtime/traffic"
 
 OUTPUT_DIR = PROCESSED_DIR / "traffic"
+PROCESSING_VERSION = "2-iso-dates"
 
 TRAFFIC_COLUMNS = [
     "traffic_intensity",
     "traffic_occupancy",
     "traffic_load"
 ]
+
+
+def parse_timestamps(values):
+    """Fechas ISO o locales, convertidas una sola vez por valor distinto."""
+    source = values.drop_duplicates()
+    iso = source.astype("string").str.match(r"^\d{4}-\d{2}-\d{2}(?:[T ]|$)").fillna(False)
+    parsed = pd.Series(pd.NaT, index=source.index, dtype="datetime64[ns]")
+    parsed.loc[iso] = pd.to_datetime(source.loc[iso], format="ISO8601", errors="coerce")
+    parsed.loc[~iso] = pd.to_datetime(source.loc[~iso], format="mixed", dayfirst=True, errors="coerce")
+    parsed = parsed.dt.tz_localize("Europe/Madrid", ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
+    return values.map(pd.Series(parsed.array, index=source.array))
 
 
 def normalize_traffic(df):
@@ -46,22 +59,9 @@ def normalize_traffic(df):
         "carga": "traffic_load"
     })
 
-    df["timestamp"] = pd.to_datetime(
-        df["timestamp"],
-        format="mixed",
-        dayfirst=True,
-        errors="coerce"
-    )
-
-    df["timestamp"] = (
-        df["timestamp"]
-        .dt.tz_localize(
-            "Europe/Madrid",
-            ambiguous="NaT",
-            nonexistent="NaT"
-        )
-        .dt.tz_convert("UTC")
-    )
+    # Miles de sensores comparten fecha: convertir cada fecha una sola vez.
+    # Localizar millones de filas repetidas era el cuello de botella histórico.
+    df["timestamp"] = parse_timestamps(df["timestamp"])
 
     df["sensor_id"] = pd.to_numeric(
         df["sensor_id"],
@@ -203,9 +203,10 @@ def aggregate_city_hourly(df):
     return result[TRAFFIC_HOURLY_COLUMNS]
 
 
-def process_zip(file_path):
+def process_zip(file_path, hours=None):
 
     partial_results = []
+    affected_intervals = []
 
     with ZipFile(file_path) as archive:
 
@@ -226,7 +227,17 @@ def process_zip(file_path):
 
                 for chunk in chunks:
 
+                    if hours is not None:
+                        periods = parse_timestamps(chunk["fecha"]).dt.floor("h") + pd.Timedelta(hours=1)
+                        chunk = chunk.loc[periods.isin(hours)]
+                        if chunk.empty:
+                            continue
+
                     df = normalize_traffic(chunk)
+
+                    if hours is not None:
+                        affected_intervals.append(df)
+                        continue
 
                     df["timestamp"] = (
                         df["timestamp"].dt.floor("h")
@@ -242,6 +253,13 @@ def process_zip(file_path):
                     )
 
                     partial_results.append(grouped)
+
+    if hours is not None:
+        if affected_intervals:
+            return aggregate_sensor_hourly(pd.concat(affected_intervals, ignore_index=True))
+        return pd.DataFrame({"timestamp": pd.Series([], dtype="datetime64[ns, UTC]"),
+                             "sensor_id": pd.Series([], dtype="int64"),
+                             **{column: pd.Series([], dtype="float64") for column in TRAFFIC_COLUMNS}})
 
     if not partial_results:
 
@@ -269,7 +287,35 @@ def process_zip(file_path):
     return hourly.reset_index()
 
 
-def process_historical():
+def process_historical_file(file_path):
+
+    year = file_path.parent.name
+    output_path = OUTPUT_DIR / "historical" / year / f"{file_path.stem}.parquet"
+    sensor_path = OUTPUT_DIR / "historical_sensors" / year / f"{file_path.stem}.parquet"
+    version_path = output_path.with_suffix(".version")
+
+    if (
+        output_path.exists()
+        and sensor_path.exists()
+        and version_path.exists()
+        and version_path.read_text(encoding="utf-8") == PROCESSING_VERSION
+        and min(output_path.stat().st_mtime, sensor_path.stat().st_mtime)
+        >= file_path.stat().st_mtime
+        and read_schema(output_path).names == TRAFFIC_HOURLY_COLUMNS
+    ):
+        print(f"Ya procesado: {file_path.name}", flush=True)
+        return output_path
+
+    print(f"Procesando: {file_path.name}", flush=True)
+    sensor_hourly = process_zip(file_path)
+    save_parquet(sensor_hourly, sensor_path)
+    city_hourly = aggregate_city_hourly(sensor_hourly)
+    save_parquet(city_hourly, output_path)
+    version_path.write_text(PROCESSING_VERSION, encoding="utf-8")
+    return output_path
+
+
+def process_historical(workers=1):
 
     files = sorted(
         HISTORICAL_DIR.rglob("*.zip")
@@ -281,48 +327,10 @@ def process_historical():
             "No hay históricos de tráfico"
         )
 
-    for file_path in files:
-
-        year = file_path.parent.name
-
-        output_path = (
-            OUTPUT_DIR
-            / "historical"
-            / year
-            / f"{file_path.stem}.parquet"
-        )
-        sensor_path = (
-            OUTPUT_DIR / "historical_sensors" / year
-            / f"{file_path.stem}.parquet"
-        )
-
-        # Reutilizar solo salidas actuales con el esquema acordado y sensores.
-        if (
-            output_path.exists()
-            and sensor_path.exists()
-            and min(output_path.stat().st_mtime, sensor_path.stat().st_mtime)
-            >= file_path.stat().st_mtime
-            and read_schema(output_path).names == TRAFFIC_HOURLY_COLUMNS
-        ):
-
-            print(f"Ya procesado: {file_path.name}")
-
-            continue
-
-        print(f"Procesando: {file_path.name}")
-
-        sensor_hourly = process_zip(file_path)
-
-        save_parquet(sensor_hourly, sensor_path)
-
-        city_hourly = aggregate_city_hourly(
-            sensor_hourly
-        )
-
-        save_parquet(
-            city_hourly,
-            output_path
-        )
+    if workers < 1:
+        raise ValueError("workers debe ser positivo")
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        return list(executor.map(process_historical_file, files))
 
 
 def process_realtime():
@@ -381,11 +389,12 @@ if __name__ == "__main__":
         "mode",
         choices=["historical", "realtime"]
     )
+    parser.add_argument("--workers", type=int, default=1)
 
     args = parser.parse_args()
 
     if args.mode == "historical":
-        process_historical()
+        process_historical(workers=args.workers)
 
     elif args.mode == "realtime":
         process_realtime()

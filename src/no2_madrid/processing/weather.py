@@ -33,7 +33,7 @@ MAGNITUDES = {
 }
 
 
-def transform_weather(df):
+def transform_weather(df, hours=None):
 
     df = normalize_columns(df)
 
@@ -52,7 +52,8 @@ def transform_weather(df):
 
     df = hourly_to_long(
         df,
-        source_timezone=SOURCE_TIMEZONE
+        source_timezone=SOURCE_TIMEZONE,
+        hours=hours
     )
 
     df["variable"] = df["magnitude"].map(

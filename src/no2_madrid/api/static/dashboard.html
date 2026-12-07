@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Predicción de NO₂ en Madrid, datos observados y explicaciones con Gemini.">
+  <title>Aire Madrid · Predicción y contexto</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+  <script src="/assets/dashboard.js" defer></script>
+</head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="/dashboard" aria-label="Aire Madrid, inicio"><span class="brand-icon">a<span>·</span></span><span>Aire Madrid<small>OBSERVATORIO DE NO₂</small></span></a>
+  <div class="nav-label">EXPLORA LOS DATOS</div>
+  <nav aria-label="Navegación principal"><a class="active" href="#overview"><span aria-hidden="true">◫</span> Vista general</a><a href="#evolution"><span aria-hidden="true">⌁</span> Evolución del NO₂</a><a href="#factors"><span aria-hidden="true">≋</span> Factores de predicción</a><a href="#assistant"><span aria-hidden="true">✧</span> Asistente Gemini</a></nav>
+  <div class="side-note"><div class="city-symbol" aria-hidden="true">▥ ▥ ▤ ▥</div><strong>Una mirada al aire de Madrid.</strong><p>Datos de la ciudad, contexto para entenderlos.</p><span class="local-badge">MADRID · EUROPE/MADRID</span></div>
+  <div class="sidebar-foot">Modelo XGBoost · horizonte 24 h<br><a href="/docs">Documentación de la API</a></div>
+</aside>
+<div class="workspace">
+  <header class="topbar"><div><span class="breadcrumb">MADRID / CALIDAD DEL AIRE</span><span class="topbar-title">Panel de predicción</span></div><div class="topbar-actions"><span id="current-date"></span><button class="icon-button" id="access-button" aria-label="Configurar acceso al panel">Acceso</button></div></header>
+  <main id="overview">
+    <div class="page-heading"><div><p class="eyebrow">DATOS QUE AYUDAN A ENTENDER</p><h1>El aire de Madrid, con perspectiva.</h1><p class="subtitle">Consulta la predicción de NO₂ y descubre qué hay detrás del resultado.</p></div><button id="refresh-button" class="outline-button"><span aria-hidden="true">↻</span> Actualizar datos</button></div>
+    <div id="warning" class="warning" role="status" hidden></div>
+    <section class="summary-grid" aria-label="Resumen de calidad del aire">
+      <article class="forecast-card"><div class="card-head"><span>PREDICCIÓN DE NO₂</span><span class="pill">A 24 HORAS</span></div><div class="forecast-reading"><span id="forecast-value">—</span><span class="forecast-unit">µg/m³</span></div><p id="forecast-target">Cargando el instante objetivo…</p><div class="forecast-bottom"><span class="subtle">Media de la ciudad · un instante objetivo</span><span id="forecast-status" class="forecast-status">Consultando</span></div><svg class="skyline" viewBox="0 0 220 100" aria-hidden="true"><path d="M0 100V74H15V53H30V100M36 100V62H54V100M62 100V41H80V100M89 100V20H103V4H107V20H121V100M129 100V53H147V100M156 100V36H171V100M180 100V64H197V100M205 100V48H220V100"/></svg></article>
+      <article class="metric-card"><div class="metric-label">ÚLTIMA OBSERVACIÓN <span class="mini-icon">◉</span></div><div class="metric-value"><span id="observed-value">—</span><small>µg/m³</small></div><p id="observation-time">Esperando datos</p><div class="metric-footer"><span id="observation-status">NO₂ medio entre estaciones</span></div></article>
+      <article class="metric-card"><div class="metric-label">COBERTURA DE ESTACIONES <span class="mini-icon">▦</span></div><div class="metric-value"><span id="coverage-value">—</span><small>%</small></div><p id="station-count">Estaciones con mediciones válidas</p><div class="coverage-track"><span id="coverage-bar"></span></div><div class="metric-footer">Cobertura de la última observación</div></article>
+    </section>
+    <div class="content-grid">
+      <div class="main-column">
+        <section class="panel chart-panel" id="evolution"><div class="section-heading"><div><h2>Cómo evoluciona el NO₂</h2><p>Últimas 48 horas observadas y el punto de predicción.</p></div><span class="small-chip">Hora de Madrid</span></div><div class="chart-legend"><span><i class="legend-line"></i> Observado</span><span><i class="legend-dot"></i> Predicción a 24 h</span></div><div id="chart" class="chart" role="img" aria-label="Gráfica de observaciones horarias y predicción de NO₂"></div><p class="chart-footnote">La predicción es un único punto. El espacio hasta su hora objetivo no representa una curva pronosticada.</p></section>
+        <section class="panel" id="factors"><div class="section-heading"><div><h2>Qué mueve esta predicción</h2><p>Variables con mayor contribución local al resultado.</p></div><span class="small-chip">SHAP</span></div><div id="factors-list" class="factors-list"><p class="empty">Buscando la explicación de esta predicción…</p></div><div class="factor-legend"><span><i class="positive-dot"></i> Sube el resultado</span><span><i class="negative-dot"></i> Baja el resultado</span></div><p id="explanation-note" class="panel-note">Contribuciones respecto al valor base del modelo. No demuestran causalidad.</p></section>
+      </div>
+      <div class="right-column">
+        <section class="panel assistant-panel" id="assistant"><div class="assistant-heading"><div class="sparkle" aria-hidden="true">✧</div><div><h2>Entiende tus datos</h2><p>Asistente con Gemini</p></div><span id="assistant-status" class="small-chip">IA</span></div><p class="assistant-intro">Una explicación clara de la predicción, sus factores y lo que podemos concluir sobre los horarios.</p><div class="suggestions"><button data-question="¿Qué factores influyen más en esta predicción?">¿Qué influye más?</button><button data-question="¿Qué horas presentan menos NO₂ en los datos históricos? Diferencia esto de un pronóstico para mañana.">¿Qué horarios comparar?</button></div><form id="assistant-form"><label for="question">Pregunta sobre estos resultados</label><textarea id="question" rows="3" maxlength="600" placeholder="Por ejemplo: ¿cómo interpreto esta predicción?"></textarea><button type="submit" id="analyze-button" class="primary-button">Analizar con Gemini <span aria-hidden="true">✧</span></button></form><div id="assistant-result" class="assistant-result" aria-live="polite"><div class="assistant-placeholder"><span aria-hidden="true">✧</span><p>El análisis aparecerá aquí.<br>Gemini utilizará los datos del panel.</p></div></div><p class="privacy-note">Tu clave de Gemini se utiliza sólo en el servidor. El análisis se genera cuando lo solicitas.</p></section>
+        <section class="panel hours-panel"><div class="section-heading"><div><p class="eyebrow">CONTEXTO PARA TUS PLANES</p><h2>Horarios con menor NO₂</h2></div></div><span class="historical-label">COMPARACIÓN HISTÓRICA · NO ES UN PRONÓSTICO</span><div id="historical-hours" class="historical-hours"><p class="empty">Consultando el histórico reciente…</p></div><p id="history-basis" class="panel-note">Medianas por hora local durante los últimos 28 días, entre las 08:00 y las 22:00.</p></section>
+      </div>
+    </div>
+    <footer class="page-footer"><span>Aire Madrid · Datos agregados de la ciudad</span><span>NO₂ medio, no exposición personal ni índice oficial de calidad del aire.</span></footer>
+  </main>
+</div>
+<dialog id="access-dialog"><form id="access-form"><h2>Acceso al panel</h2><p>Introduce la clave de acceso de la API si el servidor la requiere. No es la clave de Google.</p><label for="access-key">Clave del panel</label><input id="access-key" type="password" autocomplete="off"><div class="dialog-actions"><button type="button" class="outline-button" id="close-access">Cancelar</button><button type="submit" class="primary-button">Conectar</button></div><small>Se conserva sólo en la memoria de esta pestaña.</small></form></dialog>
+</body>
+</html>

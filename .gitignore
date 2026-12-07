@@ -7,6 +7,12 @@ __pycache__/
 
 # Credenciales y variables de entorno
 .env
+.env.*
+!.env.example
+
+# Paquetes locales y entornos de verificación
+dist/
+*.egg-info/
 
 # Datos
 data/raw/
@@ -21,3 +27,5 @@ data/processed/
 
 # Logs
 *.log
+
+reports/

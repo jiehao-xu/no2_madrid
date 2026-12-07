@@ -1,0 +1,25 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      NO2_API_ENVIRONMENT: production
+      NO2_API_API_KEY: ${NO2_API_API_KEY:?Configura una clave API de al menos 32 caracteres}
+      NO2_API_DOCS_ENABLED: "false"
+      NO2_API_ALLOWED_HOSTS: '["localhost","127.0.0.1"]'
+      AI_PROVIDER: ${AI_PROVIDER:-google}
+      GOOGLE_MODEL: ${GOOGLE_MODEL:-gemini-3.1-flash-lite}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+    volumes:
+      # El registro se abre en mode=ro; SQLite puede necesitar archivos auxiliares WAL.
+      - ./data/processed:/app/data/processed
+    user: "${NO2_API_UID:-1000}:${NO2_API_GID:-1000}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

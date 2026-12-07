@@ -61,7 +61,7 @@ def download_realtime():
     return save_content(content, file_path)
 
 
-def download_historical(start_year=2023):
+def download_historical(start_year=2023, revalidate=False):
 
     resources = get_resources(HISTORICAL_ID)
 
@@ -109,7 +109,8 @@ def download_historical(start_year=2023):
             download_file(
                 url,
                 file_path,
-                overwrite=is_accumulated
+                overwrite=is_accumulated,
+                revalidate=revalidate
             )
 
         except Exception as error:

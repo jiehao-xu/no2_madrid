@@ -1,0 +1,8 @@
+.git
+.venv
+.env
+.env.*
+data
+reports
+__pycache__
+*.pyc

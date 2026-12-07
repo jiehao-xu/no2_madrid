@@ -1,0 +1,143 @@
+{
+  "checked_at": "2026-12-06T18:59:28.552862+00:00",
+  "execution": "local Windows + Docker Desktop Linux, not a GitHub Actions run",
+  "source_sha256": "be9e40ced26d1006a73aa297391e811b526dbb5b636e4a934cf72e962a1c43a2",
+  "source_file_count": 89,
+  "windows_tests": {
+    "started_at": "2026-12-06T18:53:55.286854+00:00",
+    "finished_at": "2026-12-06T18:54:15.781859+00:00",
+    "duration_seconds": 20.495,
+    "python": "3.13.15",
+    "platform": "Windows",
+    "commit": "be7571d8600a779f1fd442d4839d5d3e9accecd0",
+    "working_tree_dirty": true,
+    "tests_run": 109,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "failed_tests": [],
+    "scope": "Datos sintéticos de tests; sin claves, llamadas de Gemini ni reevaluación del test real de 2026"
+  },
+  "linux_tests": {
+    "started_at": "2026-12-06T18:56:07.580557+00:00",
+    "finished_at": "2026-12-06T18:56:19.882202+00:00",
+    "duration_seconds": 12.303,
+    "python": "3.13.18",
+    "platform": "Linux",
+    "commit": null,
+    "working_tree_dirty": null,
+    "tests_run": 109,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "failed_tests": [],
+    "scope": "Datos sintéticos de tests; sin claves, llamadas de Gemini ni reevaluación del test real de 2026"
+  },
+  "container_image": {
+    "id": "sha256:6b312b41c77f5f22e39fc53c6df2ca4e59a8e589d14086ab50cf634a2e300916",
+    "os": "linux",
+    "architecture": "amd64"
+  },
+  "container_without_data": {
+    "checked_at": "2026-12-06T18:57:11.301154+00:00",
+    "base_url": "http://127.0.0.1:60294",
+    "passed": true,
+    "expected_data": false,
+    "dashboard_matches_backend": false,
+    "checks": [
+      {
+        "path": "/health",
+        "status": 200,
+        "request_id": "68f17435ddb147e4abb0590e39a9d007"
+      },
+      {
+        "path": "/dashboard",
+        "status": 200,
+        "request_id": "db5435d625274785bca66dc5bd6f6b9e"
+      },
+      {
+        "path": "/assets/dashboard.js",
+        "status": 200,
+        "request_id": "f21d39d6282f4a60bd47280b40469b98"
+      },
+      {
+        "path": "/dashboard/data",
+        "status": 200,
+        "request_id": "0f88e91612434c89b2024e4bc2251555"
+      },
+      {
+        "path": "/health/ready",
+        "status": 503,
+        "request_id": "43e8837acc32443d935d071c8c7c0822"
+      },
+      {
+        "path": "/forecast",
+        "status": 503
+      }
+    ],
+    "gemini_called": false,
+    "note": "Prueba HTTP real; no sustituye la comprobación visual en navegador"
+  },
+  "container_with_real_snapshot": {
+    "checked_at": "2026-12-06T18:57:16.577290+00:00",
+    "base_url": "http://127.0.0.1:60307",
+    "passed": true,
+    "expected_data": true,
+    "dashboard_matches_backend": true,
+    "checks": [
+      {
+        "path": "/health",
+        "status": 200,
+        "request_id": "77053a8982234c609dd5ddce11e33e78"
+      },
+      {
+        "path": "/dashboard",
+        "status": 200,
+        "request_id": "9283bee8667e4fad9010fe7b8d09179d"
+      },
+      {
+        "path": "/assets/dashboard.js",
+        "status": 200,
+        "request_id": "2fca91aa0a764aa6bce734df048c9ad2"
+      },
+      {
+        "path": "/dashboard/data",
+        "status": 200,
+        "request_id": "46ab69ba9b0e44479b88192b5e1b4b14"
+      },
+      {
+        "path": "/health/ready",
+        "status": 200,
+        "request_id": "5e40a9db232f47a8b6758ef55c53d4f9"
+      },
+      {
+        "path": "/forecast",
+        "status": 200
+      }
+    ],
+    "gemini_called": false,
+    "note": "Prueba HTTP real; no sustituye la comprobación visual en navegador"
+  },
+  "linux_real_model_inference": {
+    "prediction": 40.528350830078125,
+    "predictor_count": 61,
+    "same_input": true,
+    "same_archived_prediction": true
+  },
+  "bundle": {
+    "sha256": "e5b8b281558658df7a2b5605d15cb26f31ea9ee22dda2cd0e5e2fbe3ac0fb8b4",
+    "bytes": 342089,
+    "rows": 672,
+    "columns": 30,
+    "start_timestamp": "2026-11-08T19:00:00+00:00",
+    "end_timestamp": "2026-12-06T18:00:00+00:00",
+    "model_sha256": "127264937db10bc7230c293b130966c74424083ece153f920027fc644d9356f1"
+  },
+  "github_actions_run": {
+    "status": "pending_push",
+    "url": null
+  },
+  "secrets_included": false
+}

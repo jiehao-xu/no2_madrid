@@ -26,7 +26,7 @@ MIN_COVERAGE = 0.8
 SOURCE_TIMEZONE = "Europe/Madrid"
 
 
-def transform_air_quality(df):
+def transform_air_quality(df, hours=None):
 
     df = normalize_columns(df)
 
@@ -44,7 +44,8 @@ def transform_air_quality(df):
     # Transformar a formato largo
     df = hourly_to_long(
         df,
-        source_timezone=SOURCE_TIMEZONE
+        source_timezone=SOURCE_TIMEZONE,
+        hours=hours
     )
 
     df = df.rename(

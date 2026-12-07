@@ -1,0 +1,89 @@
+name: Proyecto III CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Python 3.13 · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      PYTHONUTF8: '1'
+      MPLBACKEND: Agg
+      NO2_API_ENVIRONMENT: test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.12.9'
+          enable-cache: true
+      - name: Instalar versiones bloqueadas
+        run: uv sync --frozen --group analysis --group dev
+      - name: Tests sin claves ni datos externos
+        run: uv run --no-sync python -W error scripts/run_checks.py --output reports/ci/tests.json
+      - name: Verificar paquete wheel
+        run: uv build --wheel
+      - name: Conservar evidencia de tests
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tests-${{ matrix.os }}
+          path: reports/ci/
+          retention-days: 30
+
+  container:
+    name: Contenedor Linux · API y dashboard
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Credencial efímera de prueba; no es una clave de producción ni de Google.
+      NO2_API_API_KEY: ci-only-not-a-real-secret-0000000000
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Construir imagen
+        run: docker build --progress=plain -t no2-madrid:ci .
+      - name: Arrancar sin volúmenes privados ni Gemini
+        run: >-
+          docker run --detach --rm --name no2-ci-api
+          -p 127.0.0.1:8000:8000
+          -e NO2_API_ENVIRONMENT=production -e NO2_API_API_KEY
+          -e NO2_API_DOCS_ENABLED=false no2-madrid:ci
+      - name: Smoke HTTP de API y dashboard
+        run: python scripts/smoke_api.py --output reports/ci/container-http.json
+      - name: Verificar importación Linux de XGBoost
+        run: docker exec no2-ci-api python -c "import xgboost; print(xgboost.__version__)"
+      - name: Logs y limpieza
+        if: always()
+        run: |
+          mkdir -p reports/ci
+          docker logs no2-ci-api > reports/ci/container.log 2>&1 || true
+          docker stop no2-ci-api || true
+      - name: Conservar evidencia del contenedor
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: container-http
+          path: reports/ci/
+          retention-days: 30

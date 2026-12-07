@@ -2,6 +2,8 @@
 import requests
 import re
 import hashlib
+import json
+from email.utils import formatdate
 
 from curl_cffi.requests.exceptions import RequestException as CurlRequestException
 
@@ -117,7 +119,8 @@ def download_file(
     url,
     file_path,
     overwrite=False,
-    attempts=3
+    attempts=3,
+    revalidate=False
 ):
 
     file_path.parent.mkdir(
@@ -125,7 +128,7 @@ def download_file(
         exist_ok=True
     )
 
-    if file_path.exists() and not overwrite:
+    if file_path.exists() and not overwrite and not revalidate:
 
         print(f"Ya existe: {file_path.name}")
 
@@ -135,6 +138,14 @@ def download_file(
         file_path.suffix + ".part"
     )
 
+    metadata_path = file_path.with_suffix(file_path.suffix + ".http.json")
+    headers = {}
+    if revalidate and file_path.exists():
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.exists() else {}
+        if metadata.get("etag"):
+            headers["If-None-Match"] = metadata["etag"]
+        headers["If-Modified-Since"] = metadata.get("last_modified") or formatdate(file_path.stat().st_mtime, usegmt=True)
+
     for attempt in range(1, attempts + 1):
 
         try:
@@ -142,8 +153,12 @@ def download_file(
             with requests.get(
                 url,
                 timeout=(30, 120),
-                stream=True
+                stream=True,
+                headers=headers
             ) as response:
+
+                if response.status_code == 304:
+                    return file_path
 
                 response.raise_for_status()
 
@@ -168,7 +183,19 @@ def download_file(
 
                     validate_csv(file.read(4096))
 
-            temp_path.replace(file_path)
+            # Una respuesta 200 idéntica no provoca otro procesamiento.
+            identical = False
+            if file_path.exists():
+                with temp_path.open("rb") as incoming, file_path.open("rb") as previous:
+                    identical = hashlib.file_digest(incoming, "sha256").digest() == hashlib.file_digest(previous, "sha256").digest()
+            if identical:
+                temp_path.unlink()
+            else:
+                temp_path.replace(file_path)
+            metadata_temp = metadata_path.with_suffix(".json.part")
+            metadata_temp.write_text(json.dumps({"etag": response.headers.get("ETag"),
+                                                  "last_modified": response.headers.get("Last-Modified")}), encoding="utf-8")
+            metadata_temp.replace(metadata_path)
 
             print(f"Descargado: {file_path.name}")
 

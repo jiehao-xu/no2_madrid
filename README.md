@@ -4,6 +4,78 @@ El preprocesamiento produce cuatro datasets agregados en Parquet y conserva
 las mediciones por estación y las medias horarias por sensor. Los archivos
 originales permanecen en `data/raw/`.
 
+## Proyecto III: arranque y entrega
+
+Continuidad del Proyecto II en este mismo repositorio: cuatro fuentes de Madrid,
+modelo de predicción, cliente de IA y pruebas; se añaden procesamiento incremental,
+inferencia operativa, API, dashboard y empaquetado. No se afirma que exista un tag
+de la entrega II: debe identificarse la revisión realmente entregada al profesor.
+
+```powershell
+uv sync --frozen --group analysis --group dev
+uv run --no-sync python -W error scripts/run_checks.py
+uv run --no-sync python -m uvicorn no2_madrid.api.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+```
+
+Dashboard: **http://127.0.0.1:8000/**. API interactiva: `/docs` si está habilitada.
+Un clon limpio no contiene los datos ni el modelo: importar primero la instantánea
+real o reconstruir la pipeline según [reproducibilidad](docs/REPRODUCIBILIDAD.md).
+La URL indicada es local; no se declara un despliegue público que no se ha realizado.
+
+| Entregable | Documento o comando |
+|---|---|
+| Preparar datos/modelo en otro equipo | [Reproducibilidad y paquete de demo](docs/REPRODUCIBILIDAD.md) |
+| Entrenar | `python -m no2_madrid.modeling.train` y protocolo de selección descrito más abajo |
+| Actualizar e inferir | `python -m no2_madrid.orchestration.realtime` |
+| CI Linux/Windows y contenedor | [Workflow](.github/workflows/ci.yml) · [ejecuciones remotas](https://github.com/jiehao-xu/no2_madrid/actions/workflows/ci.yml) |
+| Evidencia local y distinción frente a CI remota | [Validación de entrega](docs/EVIDENCIAS.md) |
+| Declaración de uso de IA y referencias | [Uso de IA](docs/USO_IA.md) |
+| Exposición de 5–7 minutos y contingencias | [Guion de demo](docs/DEMO.md) |
+
+La CI se activa al subir el workflow. Tener tests verdes localmente no equivale
+a una ejecución verde en GitHub: debe conservarse el enlace del commit entregado.
+
+## Organización del código
+
+```text
+src/no2_madrid/
+  __init__.py
+  ingestion/
+  processing/
+  integration/
+  orchestration/
+    realtime.py
+    scheduler.py
+  analysis/
+    __init__.py
+    eda.py
+  features/
+    __init__.py
+    engineering.py
+  modeling/
+    __init__.py
+    baselines.py
+    dataset.py
+    metrics.py
+    models.py
+    tuning.py
+    tune.py
+    finalize.py
+    train.py
+    evaluate.py
+    predict.py
+    runtime.py
+    ledger.py
+    monitor.py
+```
+
+`analysis/eda.py` contiene el EDA y el informe; `features/engineering.py`
+construye las variables y particiones; `modeling/baselines.py` compara las
+referencias predictivas. `dataset.py` valida las particiones, `models.py`
+define los pipelines y `metrics.py` calcula las métricas. `train.py` entrena
+y compara los candidatos; `evaluate.py` evalúa un modelo de forma explícita;
+`predict.py` guarda/carga el pipeline y aplica la misma política de predicción.
+
 | Dataset | Columnas | Granularidad | Clave |
 | --- | ---: | --- | --- |
 | Calidad del aire | 8 | Horaria, UTC | `timestamp` |
@@ -131,6 +203,8 @@ Las claves de las salidas desagregadas son:
 Los históricos de tráfico solo se omiten si existen las salidas de ciudad y
 de sensores, son al menos tan recientes como el ZIP y la salida de ciudad
 tiene el esquema vigente. Las salidas antiguas deben reprocesarse.
+También se comprueba la versión de transformación mediante un archivo `.version`;
+las versiones anteriores a la corrección explícita de fechas ISO se regeneran.
 
 ## Integración
 
@@ -188,3 +262,593 @@ los Parquet desagregados, la cobertura, las estadísticas y el calendario.
 La segunda comprobación usa los datos locales y salidas temporales. Sin
 `--skip-full-traffic`, procesa además el ZIP de tráfico más pequeño completo;
 esa ejecución puede tardar varios minutos.
+
+## EDA y variables para predicción a 24 horas
+
+```powershell
+uv sync --group analysis
+.venv/Scripts/python.exe -m no2_madrid.processing.traffic historical --workers 2
+.venv/Scripts/python.exe -m no2_madrid.integration.merge historical
+.venv/Scripts/python.exe -m no2_madrid.analysis.eda
+```
+
+El análisis genera `reports/eda_report.html`, un informe autónomo con gráficos
+incrustados; las figuras originales quedan en `reports/figures/`, las tablas
+en `reports/tables/` y las conclusiones calculadas en `reports/summary.json`.
+El EDA de relaciones y patrones utiliza exclusivamente 2023–2024. Las
+referencias predictivas se comparan sobre 2025; 2026 queda reservado para test.
+La auditoría mecánica de disponibilidad sí cubre todo el histórico.
+
+El horizonte elegido es **24 horas transcurridas en UTC**: al origen `t` se
+predice `NO₂(t+24h)`. Se supone una latencia conservadora de una hora, de modo
+que las observaciones explicativas llegan como máximo hasta `t−1h`. Es una
+hipótesis configurable, no una latencia real medida. El calendario de la hora
+objetivo sí se considera conocido. No se utilizan observaciones meteorológicas
+ni de tráfico del futuro. Al cambiar el horario de verano, 24 horas UTC no
+siempre conservan la misma hora local.
+
+Las variables incluyen retardos, ventanas pasadas, dispersión espacial,
+disponibilidad y ciclos temporales. No se eliminan filas horarias antes de
+desplazar ni se interpola la variable objetivo. Se mantiene una versión con
+nulos y se preparan particiones imputadas con medianas ajustadas exclusivamente
+en train. Se purgan los orígenes cuyo objetivo cruza a otro bloque temporal.
+Se exige un calentamiento de 169 horas, objetivo válido y último NO₂ disponible
+para incluir una fila en una partición supervisada.
+
+```text
+data/processed/features/
+  features_24h.parquet      # Variables causales, metadatos y objetivo; conserva nulos
+  train_24h.parquet         # 2023–2024, filas elegibles, imputación ajustada en train
+  validation_24h.parquet    # 2025, transformación con medianas de train
+  test_24h.parquet          # 2026, reservado para evaluación final
+  manifest_24h.json         # Predictores, medianas, particiones e hipótesis
+```
+
+Para construir solo las variables, sin regenerar el informe:
+
+```powershell
+.venv/Scripts/python.exe -m no2_madrid.features.engineering --horizon 24 --availability-delay 1
+```
+
+Las columnas `timestamp`, `target_timestamp`, `split`, `eligible` y `target_no2`
+son metadatos/objetivo, no predictores. El manifiesto enumera explícitamente
+las columnas que deben entrar al modelo. El integrado original sigue teniendo
+30 columnas. Las referencias de validación son persistencia y estacionalidad;
+el entrenamiento compara candidatos en validación y mantiene test reservado.
+
+El control de estabilidad del tráfico enmascara sus estadísticas cuando el
+recuento de sensores cae por debajo del 50% de la mediana de las 168 horas
+anteriores, con un mínimo de 24 observaciones. Se conserva el recuento y se
+añaden la razón relativa y un indicador. Esa razón no es cobertura sobre un
+inventario fijo; es una regla causal inicial para evitar medias basadas en una
+parte muy pequeña de la red reciente. El integrado de 30 columnas conserva
+sus mediciones originales; el enmascarado se aplica solo al construir variables.
+
+## Entrenamiento y comparación temporal
+
+```powershell
+uv sync
+.venv/Scripts/python.exe -m no2_madrid.modeling.train
+```
+
+El comando usa `features_24h.parquet`, la versión que conserva nulos. Se
+descartan las filas no elegibles, los objetivos ausentes y las fronteras
+purgadas. Se comprueban horizonte, columnas, orden, fechas y particiones.
+Los metadatos y el objetivo nunca se incluyen entre los predictores.
+Para un entrenamiento parcial se puede usar `--models ridge xgboost`.
+
+Se comparan Ridge, HistGradientBoosting y XGBoost sobre las mismas filas
+elegibles de 2025 y se recalcula persistencia sobre esas mismas horas.
+Los Parquet imputados del feature engineering siguen siendo útiles como
+exportación; no son la entrada del ajuste temporal interno. Cada modelo
+incluye su propio imputador de medianas. Ridge incorpora también escalado.
+
+Para los árboles se reserva dentro de 2023–2024 el último tramo de hasta
+90 días (20% de la duración si es menor). Se purgan por tiempo las etiquetas
+que aún no estarían disponibles al inicio de ese tramo, considerando horizonte
+y latencia. El imputador de esta etapa se ajusta solo al subentrenamiento.
+La parada temprana utiliza MAE y no realiza divisiones aleatorias. Una vez
+elegidas las iteraciones, se reajusta un pipeline nuevo sobre todo train.
+El periodo de 2025 no decide las iteraciones; permite comparar los modelos.
+2026 no se usa para ajustar, parar, seleccionar ni evaluar en este comando.
+
+Las predicciones se limitan a un mínimo de cero en entrenamiento, evaluación
+e inferencia mediante `predict_model`. Se guardan los modelos completos,
+incluyendo imputación, escalado cuando corresponde, orden de columnas y
+metadatos de entrenamiento:
+
+```text
+data/processed/models/
+  ridge_24h.joblib
+  histgradient_24h.joblib
+  xgboost_24h.joblib
+reports/modeling/
+  validation_metrics.csv
+  validation_monthly_metrics.csv
+  training_summary.json
+  <modelo>_validation.parquet
+  mlflow/
+    mlflow.sqlite
+    artifacts/
+```
+
+MLflow utiliza explícitamente SQLite y artefactos locales en `reports/modeling/mlflow/`.
+No utiliza un servidor de tracking remoto configurado en el entorno. Con
+`--no-mlflow` se guardan igualmente modelos, predicciones y resultados, sin
+registrar runs. Las métricas se identifican como `train_*` y `validation_*`.
+`training_summary.json` registra protocolo, parámetros, iteraciones,
+fronteras temporales y hashes del dataset y manifiesto.
+
+Para predecir con un artefacto existente:
+
+```python
+from no2_madrid.modeling.predict import predict_from_artifact
+
+predictions = predict_from_artifact("data/processed/models/xgboost_24h.joblib", X)
+```
+
+`X` debe contener las variables ya construidas para cada origen de predicción,
+con los nombres del manifiesto. El pipeline guardado aplica su imputación y
+mantiene el orden de entrada. Esta comparación inicial no sustituye a una
+búsqueda de hiperparámetros con validación temporal progresiva ni a la evaluación
+final, una vez fijado el modelo, sobre 2026.
+
+## Selección temporal y evaluación final
+
+```powershell
+uv sync --group analysis
+.venv/Scripts/python.exe -m no2_madrid.modeling.tune --workers 2
+```
+
+Este procedimiento completa la etapa anterior. Compara 36 candidatos: seis
+configuraciones de XGBoost y tres de HistGradientBoosting, cada una con cuatro
+grupos de variables: aire/calendario (44), más meteorología (61), más tráfico
+(63) y todas (80). Es una búsqueda acotada y reproducible, no exhaustiva.
+
+Se utiliza entrenamiento expansivo y cuatro ventanas de validación:
+
+| Ventana | Entrenamiento | Validación |
+| --- | --- | --- |
+| 2024 H1 | Histórico disponible desde 2023 | Enero–junio 2024 |
+| 2024 H2 | Histórico anterior a julio 2024 | Julio–diciembre 2024 |
+| 2025 H1 | Histórico anterior a 2025 | Enero–junio 2025 |
+| 2025 H2 | Histórico anterior a julio 2025 | Julio–diciembre 2025 |
+
+Las fronteras se aplican por timestamp y fecha del objetivo, incluyendo la
+latencia, no por número de filas: las filas elegibles no son equidistantes.
+Cada entrenamiento ajusta su imputación y su parada temporal interna sin
+consultar la ventana de validación exterior. Todos los candidatos se comparan
+sobre las mismas horas fuera de muestra de 2024–2025.
+
+La regla fijada antes de abrir test minimiza MAE agregado por observación.
+Entre candidatos a menos del 1% del mejor MAE se elige el de menos variables;
+después se desempata por MAE y RMSE. El resultado de cada candidato queda en
+caché con la versión del procedimiento, las versiones de las librerías, los
+datos de desarrollo y la configuración. Si cambia el algoritmo o los valores
+por defecto de los modelos, debe actualizarse `SEARCH_VERSION` para una nueva
+búsqueda. Las búsquedas nuevas después de usar el test requieren otra evaluación
+independiente, no reutilizar 2026 para elegir de nuevo.
+
+Se reajusta el pipeline seleccionado con desarrollo 2023–2025. Al reunir ambos
+periodos se recuperan las filas de la antigua purga de diciembre de 2024 que
+tienen objetivo válido: ya no separan dos particiones distintas. Se conserva
+la purga con 2026 y se ajustan las iteraciones finales con un tramo interno del
+desarrollo. El imputador final aprende exclusivamente de ese desarrollo.
+
+Antes de extraer el test se guarda `frozen_selection.json`, con variables,
+parámetros, iteraciones y hashes del artefacto y los datos. Solo ese modelo se
+evalúa sobre las filas elegibles de 2026. Se comparan persistencia y referencias
+estacionales sin información futura; los casos comunes se presentan por
+separado cuando hay nulos en las referencias. Los episodios altos se definen
+con el percentil 95 de los objetivos de desarrollo, no con el test.
+
+La evaluación se registra con una identidad del modelo, selección y datos.
+Al ejecutar de nuevo con la misma identidad se devuelve el resultado guardado
+sin volver a predecir test. Se rechaza otra selección o artefacto sobre esa
+evaluación ya registrada. No hay un modo automático de volver a ajustar a partir
+del resultado del test. Con `--search-only` se realiza solo la búsqueda y con
+`--no-mlflow` se mantienen los artefactos locales sin registrar un run.
+
+```text
+data/processed/models/final_24h.joblib
+data/processed/tuning/development_<firma>.parquet
+reports/modeling/tuning/
+  cv_results.csv
+  cv_folds.csv
+  feature_groups.csv
+  search_summary.json
+  frozen_selection.json
+  test_predictions.parquet
+  test_metrics.csv
+  test_common_baselines.csv
+  test_monthly_metrics.csv
+  test_high_no2_metrics.csv
+  test_evaluation.json
+  final_summary.json
+  final_model_report.html
+  figures/
+  mlflow/
+```
+
+El artefacto de esta etapa es `final_24h.joblib`; incluye el pipeline ajustado
+y su lista de variables seleccionadas. La tabla de episodios altos y su sesgo
+deben revisarse junto al error global. El informe HTML es autónomo y exportable.
+
+```python
+from no2_madrid.modeling.predict import predict_from_artifact
+
+predictions = predict_from_artifact("data/processed/models/final_24h.joblib", X)
+```
+
+## Predicción operativa y seguimiento
+
+Para actualizar las fuentes y emitir un pronóstico con el modelo final:
+
+```powershell
+.venv/Scripts/python.exe -m no2_madrid.orchestration.realtime
+```
+
+El ciclo descarga aire y meteorología, actualiza las cuatro fuentes locales
+con el procesador incremental y construye las variables con `build_features`.
+El modelo final de 61 variables requiere aire y meteorología. El trabajo de
+tráfico descarga y procesa sus XML cada cinco minutos; sus ausencias no bloquean
+la predicción de este modelo.
+Con `--no-download` se procesan solo los snapshots locales existentes.
+
+El origen es la hora UTC actual truncada a la hora. Se predice el objetivo
+`origen + 24h`, usando observaciones como máximo hasta `origen − 1h`, según
+la latencia asumida en entrenamiento. La hora efectiva de emisión también se
+guarda: si se ejecuta a los 16 minutos de la hora, el plazo desde la emisión
+es algo menor que 24 horas. El objetivo siempre conserva su hora explícita.
+No se requiere conocer la etiqueta futura ni que `eligible` sea verdadero:
+ese indicador pertenece a la preparación supervisada, no a la inferencia.
+
+Los controles operativos exigen:
+
+- Al menos 169 horas de contexto para el modelo final y un 80% de NO₂ válido
+  en ese contexto; los huecos restantes conservan el tratamiento del pipeline.
+- NO₂ válido exactamente en la última hora utilizable y cobertura de estaciones
+  de al menos el 80%; no se sustituye por una hora antigua para aparentar actualidad.
+- Meteorología reciente: como máximo 25% de variables ausentes en la última
+  hora y al menos 80% de disponibilidad en el contexto.
+- Calendario conocido del instante objetivo y como máximo 10% de predictores
+  ausentes. Los nulos permitidos se imputan con el pipeline ya entrenado.
+
+Son reglas operativas iniciales explícitas; no representan una latencia medida
+ni nuevos hiperparámetros ajustados sobre el test. Todas las observaciones
+posteriores al corte temporal se eliminan antes de construir variables.
+Si falla un control, no se escribe un pronóstico; el estado indica el motivo
+y los comandos terminan con código 2. Un error de descarga tampoco emite un
+pronóstico basado silenciosamente en una actualización fallida.
+
+```text
+data/processed/integrated/operational/
+  YYYY-MM.parquet
+data/processed/predictions/
+  forecasts.sqlite
+  latest_forecast.json
+  latest_cycle.json
+reports/monitoring/
+  summary.json
+  metrics.csv
+  monthly_metrics.csv
+  matched_predictions.parquet
+```
+
+SQLite guarda cada pronóstico con su emisión, origen, objetivo, valor, referencia
+de persistencia, SHA256 del modelo, SHA256 de las variables y controles de calidad.
+La primera predicción por modelo/origen/horizonte es inmutable. Repetir el comando
+dentro de la misma hora devuelve `already_issued` y no duplica ni reemplaza ese
+pronóstico, aunque posteriormente se revise una medición de entrada.
+
+Para emitir usando el historial operativo ya preparado, sin descargar ni procesar:
+
+```powershell
+.venv/Scripts/python.exe -m no2_madrid.modeling.predict
+```
+
+Para conciliar los pronósticos con las observaciones disponibles:
+
+```powershell
+.venv/Scripts/python.exe -m no2_madrid.modeling.monitor
+```
+
+Cada ciclo completo ejecuta también esa conciliación. Una observación solo se
+puntúa después de su hora objetivo y la latencia configurada. Las revisiones de
+la fuente actualizan las observaciones y sus errores, nunca el pronóstico emitido;
+si la medición se invalida, deja de contribuir a las métricas. Se informa MAE,
+RMSE, sesgo y comparación con persistencia, por versión y mes. El estado pasa a
+`review` si, con al menos 24 observaciones en los últimos 7 días, el MAE supera
+en más del 10% el de persistencia. Con menos datos se indica `insufficient_data`.
+El seguimiento es local: no envía alertas externas ni reentrena automáticamente.
+
+Para mantener el proceso periódico activo:
+
+```powershell
+.venv/Scripts/python.exe -m no2_madrid.orchestration.scheduler
+```
+
+El planificador ejecuta el ciclo completo a los minutos 16, 36 y 56. Utiliza
+un ejecutor de una sola tarea para ese ciclo, `max_instances=1` y `coalesce=True`.
+La descarga y el procesamiento están ordenados dentro del mismo trabajo; no se
+programan como trabajos de aire/meteorología separados que puedan adelantarse
+a la integración. El calendario mensual también se procesa tras descargarlo.
+El servicio permanece activo mientras ese proceso esté en ejecución; no se
+instala un servicio del sistema ni se inicia al arrancar Windows.
+
+Estas predicciones operativas no modifican el modelo congelado ni vuelven a
+evaluar el test de 2026. La limitación observada en episodios altos sigue vigente.
+
+## Procesamiento incremental con archivos
+
+Las mediciones continúan en CSV/XML/ZIP originales y Parquet procesados.
+No se introduce una base de datos de mediciones. `forecasts.sqlite` conserva
+su función existente de registro de pronósticos y observaciones de seguimiento.
+
+```powershell
+.venv/Scripts/python.exe -m no2_madrid.processing.incremental
+```
+
+La primera ejecución importa las agregaciones existentes y crea índices de
+contenido por hora. La indexación inicial de los ZIP de tráfico usa hasta cuatro
+procesos; no vuelve a calcular las agregaciones históricas que siguen vigentes.
+Los datos desagregados históricos existentes se conservan. Tras el arranque:
+
+- Se omiten archivos con tamaño y fecha de modificación sin cambios. Si cambian,
+  se comprueba SHA256 y se comparan huellas por hora; el watermark no excluye
+  correcciones antiguas. Un archivo cambiado debe leerse para localizar cambios.
+- Aire y meteorología limpian y agregan únicamente las horas cuyo contenido ha
+  cambiado. Se conserva el conjunto fijo de estaciones utilizado al entrenar.
+- Tráfico mantiene los intervalos de cada sensor y recalcula las horas afectadas,
+  primero por sensor y después para Madrid. Una revisión del mismo instante
+  reemplaza su snapshot, incluidos los sensores invalidados o retirados.
+- Los históricos tienen prioridad sobre los provisionales para cada fuente y
+  hora. Una llegada provisional posterior no revierte un histórico ya aplicado.
+  Las revisiones posteriores del histórico sí pueden corregirlo o invalidarlo.
+- La integración actualiza las horas modificadas y las recién transcurridas.
+  Un cambio de calendario afecta sólo a las horas de esa fecha local de Madrid,
+  respetando días de 23 o 25 horas. Una fecha retirada queda desconocida.
+- Los joins validan claves únicas. Los registros de una hora se reemplazan en
+  lugar de añadirse, para evitar duplicados y retirar mediciones eliminadas.
+- Un bloqueo del sistema serializa escritores. Las escrituras se publican por
+  reemplazo atómico y una cola persistente permite repetir integraciones fallidas.
+  Es un mecanismo local recuperable, sin transacciones entre todos los archivos.
+
+```text
+data/processed/incremental/
+  state.json                   # archivos, watermarks y periodos pendientes
+  writer.lock                  # bloqueo entre jobs y procesos
+  indexes/                     # huellas por hora y contenido de cada archivo
+  air_quality/{hourly,versions,records}/YYYY-MM.parquet
+  weather/{hourly,versions,records}/YYYY-MM.parquet
+  traffic/{hourly,versions,records,intervals,events}/YYYY-MM.parquet
+data/processed/integrated/operational/YYYY-MM.parquet
+```
+
+`records` conserva las horas desagregadas incorporadas o corregidas por este
+procesador; para el histórico inicial siguen disponibles los archivos originales
+`historical_stations.parquet` y `historical_sensors/`. `versions` distingue la
+prioridad histórica/provisional y el orden local de recepción. No se presupone
+que todos los periodos anteriores al watermark estén completos o validados.
+
+Se reescribe físicamente sólo la partición mensual que contiene cambios;
+Parquet no permite modificar una fila dentro del archivo. El calendario es un
+archivo diario pequeño y se reemplaza entero al cambiar, aunque sólo se vuelven
+a integrar las fechas afectadas. La inferencia lee el contexto reciente de las
+particiones necesarias, y el seguimiento sólo lee las horas objetivo archivadas.
+Los antiguos Parquet monolíticos siguen disponibles como salidas de preparación
+por lotes y no son la salida operativa actualizada automáticamente.
+
+APScheduler ejecuta descarga y procesamiento incremental de tráfico cada cinco
+minutos, el ciclo de inferencia a los minutos 16/36/56, la actualización histórica
+de tráfico/meteorología/aire a las 02:00/03:00/04:00 y el calendario el día 1 a
+las 05:00, hora de Madrid. Los históricos existentes se revalidan mediante HTTP
+condicional (ETag/Last-Modified); si el servidor no lo admite, se compara el
+contenido descargado. Un 200 con contenido idéntico conserva el archivo local.
+El planificador debe mantenerse en ejecución para que estas tareas se automaticen.
+
+## API de consulta con FastAPI
+
+La API sirve las predicciones archivadas y las observaciones reales. El modelo
+actual predice **un valor para origen + 24 horas**, no una curva con 24 valores.
+Se ha sustituido el repositorio de demostración que devolvía 24 valores fijos
+por consultas al registro existente. Las peticiones GET no ejecutan ingestas,
+feature engineering ni entrenamientos: APScheduler mantiene esos resultados.
+
+Instalar las dependencias y arrancar desde la raíz del proyecto:
+
+```powershell
+uv sync --frozen --group dev --group analysis
+.venv/Scripts/python.exe -m uvicorn no2_madrid.api.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+```
+
+Documentación interactiva: `http://127.0.0.1:8000/docs`. Contrato OpenAPI:
+`http://127.0.0.1:8000/openapi.json`. `--reload` puede añadirse para desarrollo;
+no se utiliza en producción. La API y APScheduler son procesos independientes:
+iniciar varios workers de Uvicorn no duplica el planificador.
+
+| Endpoint GET | Resultado |
+|---|---|
+| `/health` | Proceso vivo; no depende de que haya datos |
+| `/health/ready` | 200 con predicción y observación recientes; 503 si faltan o están desactualizadas |
+| `/forecast` o `/forecast/latest` | Última predicción emitida, hora objetivo, versión, calidad e indicador `is_stale` |
+| `/forecast/history` | Histórico paginado y filtrable por fecha objetivo |
+| `/forecast/{forecast_id}` | Predicción archivada identificada por su SHA256 |
+| `/observations/latest` | Última observación válida de NO₂ según el corte de disponibilidad |
+| `/observations` | Serie horaria de NO₂, incluidos huecos como `null` |
+| `/pipeline/status` | Estado del último ciclo, su antigüedad y periodos actualizados |
+
+Las fechas de `start` y `end` deben incluir zona horaria. El histórico de
+predicciones filtra por **hora objetivo**; se ordena de más reciente a más antiguo.
+`limit` admite 1–1.000 y `offset` 0–100.000. Las observaciones admiten intervalos
+de hasta 31 días; por defecto se consultan las últimas 24 horas hasta el corte
+de disponibilidad (ambos extremos incluidos). Los datos posteriores al corte se
+excluyen. `hours=24` es el único horizonte aceptado en `/forecast`.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/forecast
+Invoke-RestMethod 'http://127.0.0.1:8000/forecast/history?limit=10'
+Invoke-RestMethod 'http://127.0.0.1:8000/observations?start=2026-12-05T00:00:00Z&end=2026-12-06T00:00:00Z'
+```
+
+La respuesta de pronóstico contiene `prediction` en `ug/m3`, `origin_timestamp`,
+`issued_at`, `target_timestamp` en UTC, `target_madrid` con el cambio horario de
+Madrid, versión del modelo y calidad de entrada. `is_stale` permite identificar
+una predicción antigua sin presentarla como recién emitida. Por defecto, la
+antigüedad máxima es 2 horas desde el origen del pronóstico y 3 horas desde la
+observación. Estos umbrales son configurables y no modifican el modelo.
+
+```text
+src/no2_madrid/api/
+  main.py                 # factory FastAPI y lifecycle
+  config.py               # Settings y variables de entorno
+  dependencies.py         # inyección y autenticación
+  exceptions.py
+  exception_handlers.py
+  middleware.py           # request ID, cabeceras y logging
+  routers/                # health, forecast, observations, pipeline
+  schemas/                # contratos Pydantic
+  services/               # disponibilidad, consultas y validaciones
+  repositories/           # SQLite de pronósticos, Parquet y simulados de tests
+```
+
+`repositories/memory.py` permite probar mediante `app.dependency_overrides` sin
+red, modelo ni datos reales. La configuración de producción usa los repositorios
+reales; un registro ausente produce 503 y un registro vacío produce 404. La API
+abre SQLite con `mode=ro` y no crea ni modifica pronósticos. Las observaciones
+continúan en las particiones Parquet: no se migran a SQLite. Cada partición se
+publica de forma atómica; una consulta de varios meses puede coincidir con
+actualizaciones de distintas particiones, sin una transacción global entre ellas.
+
+Los errores siguen el formato `code`, `message`, `request_id`; los errores
+inesperados no exponen rutas ni trazas al cliente. Las respuestas llevan
+`X-Request-ID`, `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`.
+El logging de la aplicación registra método, plantilla de ruta, estado y duración;
+no registra la clave API ni los valores de la consulta. Se desactiva el access
+log de Uvicorn en los comandos suministrados para evitar duplicar esa información.
+
+### Configuración y seguridad de la API
+
+Copiar `.env.example` a `.env` y ajustar las variables `NO2_API_*`.
+Las variables del entorno tienen prioridad sobre `.env`. Se pueden configurar
+el directorio procesado, hosts permitidos, orígenes CORS, documentación, logging,
+latencia de observaciones y umbrales de antigüedad. CORS está desactivado por
+defecto; sólo se habilitan los orígenes explícitamente configurados.
+
+En producción, `NO2_API_ENVIRONMENT=production` exige una clave API de al menos
+32 caracteres y rechaza comodines de hosts/CORS. Las rutas de datos requieren
+la cabecera `X-API-Key`; los endpoints de salud son públicos. Generar la clave
+y guardarla únicamente en el entorno o en `.env`, que está excluido de Git:
+
+```powershell
+$env:NO2_API_API_KEY = & .venv/Scripts/python.exe -c 'import secrets; print(secrets.token_urlsafe(32))'
+$env:NO2_API_ENVIRONMENT = 'production'
+```
+
+Después de iniciar Uvicorn con ese entorno:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/forecast -Headers @{'X-API-Key'=$env:NO2_API_API_KEY}
+```
+
+En desarrollo la clave es opcional; si se configura, también se exige en las
+rutas de datos. Para acceso remoto, configurar el dominio permitido y un proxy
+con HTTPS. Los comandos y Compose suministrados sólo publican el puerto en
+localhost. El estado de salud informa de disponibilidad de datos; no acredita
+por sí solo que el proceso de APScheduler siga vivo.
+
+### Pruebas y despliegue de la API
+
+```powershell
+.venv/Scripts/python.exe -W error -m unittest discover -s tests -p test_api.py -v
+.venv/Scripts/python.exe -W error -m unittest discover -s tests -q
+```
+
+Se incluyen pruebas de contratos, consultas reales de SQLite/Parquet, paginación,
+zonas horarias, datos futuros y desactualizados, ausencia/corrupción de datos,
+autenticación, errores, middleware, CORS y ocultación de datos privados en logs.
+El grupo `dev` instala `httpx2`, utilizado por el TestClient de Starlette instalado.
+
+`Dockerfile` y `compose.yaml` preparan una ejecución con usuario sin privilegios,
+reinicio automático, healthcheck, documentación desactivada y clave obligatoria:
+
+```powershell
+# Establecer primero NO2_API_API_KEY en el entorno o en .env.
+docker compose up --build -d
+docker compose logs -f api
+docker compose down
+```
+
+El montaje comparte `data/processed` con la pipeline del host. El contenedor
+incluye sólo el servicio API: el planificador debe ejecutarse por separado y
+actualizar ese directorio. Aunque las consultas usan `mode=ro`, SQLite puede
+necesitar crear archivos auxiliares WAL/SHM; el montaje permite esa escritura.
+En Linux, `NO2_API_UID`/`NO2_API_GID` deben coincidir con un usuario con permisos
+en el directorio compartido. Los datos no se incluyen en la imagen. El despliegue
+requiere Docker Engine activo; crear los archivos de despliegue no publica un
+servicio externo ni configura el arranque automático del planificador.
+
+## Dashboard y asistente Gemini
+
+La interfaz visual está en `http://127.0.0.1:8000/dashboard`; la raíz `/`
+redirige a ella y la información técnica de la API queda en `/api`. Utiliza el
+mismo proceso de Uvicorn y no necesita Node ni un servidor frontend adicional.
+Muestra el pronóstico a 24 horas, la última observación, cobertura de estaciones,
+serie observada de 48 horas, contribuciones locales y contexto horario histórico.
+El diseño se adapta a escritorio y móvil. Actualizar datos consulta la pipeline;
+no dispara descargas ni genera un pronóstico nuevo desde el navegador.
+
+El servidor lee las variables ya utilizadas en `.env`:
+
+```dotenv
+AI_PROVIDER=google
+GOOGLE_MODEL=gemini-3.1-flash-lite
+GOOGLE_API_KEY=tu_clave_privada
+```
+
+`GOOGLE_API_KEY` nunca se incluye en HTML, JavaScript o respuestas del panel.
+El navegador usa `POST /assistant/analyze` y el servidor llama a Gemini con
+un resumen del pronóstico, observación, contribuciones verificadas y perfil
+histórico. Se envían esos datos agregados a Google cuando se solicita un análisis;
+no se envían credenciales ni archivos completos. Se admite también `GEMINI_API_KEY`.
+La clave de acceso `NO2_API_API_KEY` sigue siendo independiente de la de Google:
+si la API la exige, se introduce con el botón **Acceso** y sólo se conserva en
+la memoria de la pestaña. Compose pasa las variables del proveedor al contenedor.
+
+El asistente se ejecuta al pulsar **Analizar con Gemini** o una pregunta sugerida.
+Devuelve explicación, contexto de horarios y limitaciones en JSON validado.
+El contexto temporal se expresa en hora de Madrid. Usa caché en memoria de
+15 minutos por evidencia/modelo/pregunta y admite un análisis simultáneo por
+proceso. No hace reintentos de pago implícitos. Si falta la clave, hay una cuota
+agotada o falla Google, se devuelve 503 y el resto del panel continúa disponible.
+La caché y el bloqueo son locales a cada worker; no constituyen una cuota global.
+
+### Explicación fiel de cada pronóstico
+
+En cada emisión XGBoost se calculan contribuciones locales TreeSHAP a partir del
+mismo vector de entrada, después de la imputación entrenada. Se comprueba que
+el valor base más las contribuciones reconstruye la salida del modelo. El resultado
+se conserva en `data/processed/predictions/explanations/{forecast_id}.json`,
+vinculado al SHA256 de entrada y versión del modelo. No se modifica el modelo.
+Está disponible en `GET /forecast/{forecast_id}/explanation` y en el panel.
+Las contribuciones describen esa predicción, no importancia global ni causalidad.
+
+Una revisión posterior no sustituye la explicación de una primera predicción
+inmutable. Un pronóstico antiguo sin explicación verificable muestra ese estado;
+Gemini recibe expresamente que no puede atribuir factores. La explicación es
+auxiliar: si falla su cálculo, el pronóstico ya emitido sigue registrado.
+
+### Alcance de las sugerencias horarias
+
+El modelo predice **un único instante a 24 horas**. No ofrece una curva de las
+24 horas siguientes y el asistente no puede identificar la mejor hora futura.
+El panel separa ese pronóstico del perfil histórico: compara medianas por hora
+de Madrid durante los últimos 28 días locales, con al menos tres días válidos
+por hora y cobertura de estaciones de al menos el 80%. Muestra hasta tres horas
+entre las 08:00 y las 22:00 con menor mediana e indica los días disponibles.
+Es una orientación descriptiva histórica, sin ajuste por meteorología futura,
+no una garantía de calidad del aire ni una recomendación sanitaria personalizada.
+
+Las pruebas específicas están en `tests/test_dashboard.py`: verifican contratos,
+protección de claves, zonas horarias, caché y fallos de Gemini con llamadas
+simuladas, horarios con datos suficientes y coherencia de las contribuciones.

@@ -84,6 +84,19 @@ def integrate_datasets(mode):
 
     calendar = load_calendar()
 
+    end = None
+    if mode == "realtime":
+        end = min(pd.to_datetime(air_quality["timestamp"], utc=True).max(),
+                  pd.Timestamp.now(tz="UTC").floor("h"))
+    result = integrate_frames(air_quality, weather, traffic, calendar, end_timestamp=end)
+    return save_parquet(result, OUTPUT_DIR / f"{mode}.parquet")
+
+
+def integrate_frames(air_quality, weather, traffic, calendar, *, start_timestamp=None, end_timestamp=None):
+    """La misma integración para preparación histórica e inferencia operativa."""
+    air_quality, weather, traffic, calendar = [frame.copy() for frame in
+                                             [air_quality, weather, traffic, calendar]]
+
     for name, df, columns in [
         ("air_quality", air_quality, AIR_QUALITY_COLUMNS),
         ("weather", weather, WEATHER_COLUMNS),
@@ -129,20 +142,10 @@ def integrate_datasets(mode):
 
     # Construir una serie horaria continua
     timestamps = pd.date_range(
-        start=air_quality["timestamp"].min(),
-        end=air_quality["timestamp"].max(),
+        start=air_quality["timestamp"].min() if start_timestamp is None else pd.to_datetime(start_timestamp, utc=True),
+        end=air_quality["timestamp"].max() if end_timestamp is None else pd.to_datetime(end_timestamp, utc=True),
         freq="h"
     )
-
-    if mode == "realtime":
-
-        current_hour = pd.Timestamp.now(
-            tz="UTC"
-        ).floor("h")
-
-        timestamps = timestamps[
-            timestamps <= current_hour
-        ]
 
     result = pd.DataFrame({
         "timestamp": timestamps
@@ -191,10 +194,7 @@ def integrate_datasets(mode):
         "timestamp"
     ).reset_index(drop=True)
 
-    return save_parquet(
-        result[INTEGRATED_COLUMNS],
-        OUTPUT_DIR / f"{mode}.parquet"
-    )
+    return result[INTEGRATED_COLUMNS]
 
 
 if __name__ == "__main__":

@@ -62,7 +62,7 @@ def normalize_columns(df):
     return df
 
 
-def hourly_to_long(df, source_timezone):
+def hourly_to_long(df, source_timezone, hours=None):
 
     df = normalize_columns(df)
 
@@ -112,6 +112,11 @@ def hourly_to_long(df, source_timezone):
             "month": hourly["MES"],
             "day": hourly["DIA"]
         }) + pd.to_timedelta(hour, unit="h")
+
+        if hours is not None:
+            utc = hourly["timestamp"].dt.tz_localize(
+                source_timezone, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC")
+            hourly = hourly.loc[utc.isin(hours)].copy()
 
         hourly["value"] = pd.to_numeric(
             hourly["value"],

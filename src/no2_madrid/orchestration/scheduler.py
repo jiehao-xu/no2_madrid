@@ -2,14 +2,7 @@ import logging
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.executors.pool import ThreadPoolExecutor
-
-from no2_madrid.ingestion import (
-    traffic,
-    weather,
-    air_quality,
-    calendar
-)
-
+from no2_madrid.orchestration.realtime import run_cycle, update_calendar, update_traffic, update_historical
 
 # Configuración de logging
 logging.basicConfig(
@@ -24,6 +17,7 @@ def create_scheduler():
         timezone="Europe/Madrid",
         executors={
             "default": ThreadPoolExecutor(4),
+            "realtime": ThreadPoolExecutor(1),
             "historical": ThreadPoolExecutor(2)
         },
         job_defaults={
@@ -38,24 +32,20 @@ def create_scheduler():
     # ==========================================
 
     scheduler.add_job(
-        traffic.download_realtime,
+        update_traffic,
         trigger="cron",
         minute="*/5",
         id="traffic_realtime"
     )
 
     scheduler.add_job(
-        weather.download_realtime,
+        run_cycle,
         trigger="cron",
         minute="16,36,56",
-        id="weather_realtime"
-    )
-
-    scheduler.add_job(
-        air_quality.download_realtime,
-        trigger="cron",
-        minute="16,36,56",
-        id="air_quality_realtime"
+        id="forecast_realtime",
+        executor="realtime",
+        max_instances=1,
+        coalesce=True
     )
 
     # ==========================================
@@ -63,31 +53,31 @@ def create_scheduler():
     # ==========================================
 
     scheduler.add_job(
-        traffic.download_historical,
+        update_historical,
         trigger="cron",
         hour=2,
         minute=0,
-        kwargs={"start_year": 2023},
+        kwargs={"source": "traffic", "start_year": 2023},
         id="traffic_historical",
         executor="historical"
     )
 
     scheduler.add_job(
-        weather.download_historical,
+        update_historical,
         trigger="cron",
         hour=3,
         minute=0,
-        kwargs={"start_year": 2023},
+        kwargs={"source": "weather", "start_year": 2023},
         id="weather_historical",
         executor="historical"
     )
 
     scheduler.add_job(
-        air_quality.download_historical,
+        update_historical,
         trigger="cron",
         hour=4,
         minute=0,
-        kwargs={"start_year": 2023},
+        kwargs={"source": "air_quality", "start_year": 2023},
         id="air_quality_historical",
         executor="historical"
     )
@@ -97,7 +87,7 @@ def create_scheduler():
     # ==========================================
 
     scheduler.add_job(
-        calendar.download_calendar,
+        update_calendar,
         trigger="cron",
         day=1,
         hour=5,

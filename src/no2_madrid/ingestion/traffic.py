@@ -75,7 +75,7 @@ def download_realtime():
     file_path = REALTIME_DIR / f"traffic_{timestamp}.xml"
 
     # Evitar duplicados
-    if file_path.exists():
+    if file_path.exists() and file_path.read_bytes() == content:
 
         print(f"Ya existe: {file_path.name}")
 
@@ -84,7 +84,7 @@ def download_realtime():
     return save_content(content, file_path)
 
 
-def download_historical(start_year=2023):
+def download_historical(start_year=2023, revalidate=False):
 
     resources = get_resources(HISTORICAL_ID)
 
@@ -113,7 +113,7 @@ def download_historical(start_year=2023):
 
         try:
 
-            download_file(url, file_path)
+            download_file(url, file_path, revalidate=revalidate)
 
         except Exception as error:
 
