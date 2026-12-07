@@ -1,21 +1,153 @@
 # NO₂ Madrid
 
+Aplicación end-to-end de datos e inteligencia artificial para predecir la
+**concentración media horaria de NO₂ de la red municipal de Madrid para un
+instante situado a 24 horas del origen**, en µg/m³.
+
+La referencia municipal es la media aritmética de las mediciones válidas de las
+estaciones seleccionadas. Cada estación pesa igual: no es una media ponderada
+por superficie o población ni una estimación de la exposición de cada barrio.
+El resultado corresponde a una fecha y hora explícitas; no representa la media
+diaria de mañana ni una curva de las 24 horas siguientes.
+
+El flujo completo es:
+
+```text
+Ingesta → Procesamiento incremental → Integración horaria → Feature engineering
+       → Modelo XGBoost → Predicciones archivadas → API → Dashboard y Gemini
+```
+
 El preprocesamiento produce cuatro datasets agregados en Parquet y conserva
 las mediciones por estación y las medias horarias por sensor. Los archivos
 originales permanecen en `data/raw/`.
 
-## Proyecto III: arranque y entrega
+## Descargar y comprobar desde cero
 
-Continuidad del Proyecto II en este mismo repositorio: cuatro fuentes de Madrid,
-modelo de predicción, cliente de IA y pruebas; se añaden procesamiento incremental,
-inferencia operativa, API, dashboard y empaquetado. No se afirma que exista un tag
-de la entrega II: debe identificarse la revisión realmente entregada al profesor.
+Necesitas Git, Python 3.13 y uv. Los siguientes pasos se ejecutan desde la raíz
+del repositorio.
+
+### Descargar e instalar
+
+Si todavía no tienes uv:
+
+```bash
+python -m pip install uv==0.12.9
+```
+
+Después:
+
+```bash
+git clone https://github.com/jiehao-xu/no2_madrid.git
+cd no2_madrid
+uv sync --frozen --group analysis --group dev
+```
+
+Para probar los cambios de una entrega, éstos deben estar publicados en la rama
+clonada. La configuración actual exige Python 3.13 o superior; los ejemplos se
+han validado con Python 3.13.
+
+### Probar la demo real sin descargar ni entrenar
+
+En un clon con `data/processed` vacío:
+
+```bash
+uv run --no-sync python -m no2_madrid.delivery.bundle import \
+  --input artifacts/render/demo_bundle.zip
+uv run --no-sync python -m uvicorn no2_madrid.api.main:app \
+  --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+```
+
+Abrir **http://127.0.0.1:8000/**. El dashboard consulta predicciones y observaciones
+reales archivadas. Esta consulta no descarga las fuentes, no reentrena el modelo
+ni llama a Gemini automáticamente. La instantánea conserva sus fechas originales;
+el panel puede indicar que está desactualizada. Su periodo y las firmas SHA256
+están en `artifacts/render/manifest.json`.
+
+El importador no sobrescribe un directorio con datos existentes. Si ya tienes
+una pipeline preparada, inicia directamente Uvicorn y conserva sus archivos.
+
+En otra terminal, comprobar la integración HTTP y ejecutar las pruebas:
+
+```bash
+uv run --no-sync python scripts/smoke_api.py \
+  --expect-data --allow-archived-snapshot
+uv run --no-sync python -W error scripts/run_checks.py
+```
+
+El primer comando compara el pronóstico del dashboard con `/forecast`. El
+segundo ejecuta pruebas unitarias e integración con fixtures, incluidas las
+respuestas simuladas de Google. No necesita claves ni evalúa de nuevo el test
+real de 2026. Los resultados se guardan en `reports/ci/`.
+
+### Actualizar datos y generar una predicción
+
+Con el modelo operativo instalado:
+
+```bash
+uv run --no-sync python -m no2_madrid.orchestration.realtime
+```
+
+Este ciclo descarga los snapshots necesarios, procesa los cambios, integra,
+construye las variables causales y emite una predicción si pasan los controles
+de disponibilidad. No reentrena el modelo. Con `--no-download` utiliza los
+archivos brutos locales; las fechas y disponibilidad siguen comprobándose.
+
+Para programar las actualizaciones:
+
+```bash
+uv run --no-sync python -m no2_madrid.orchestration.scheduler
+```
+
+El planificador debe mantenerse activo en otra terminal. Abrir la API o pulsar
+**Actualizar datos** en el dashboard sólo consulta el backend y no lo inicia.
+
+### Probar Gemini real
+
+Crear `.env` sólo si no existe, para conservar cualquier clave ya configurada.
+En Git Bash:
+
+```bash
+if [ ! -f .env ]; then cp .env.example .env; fi
+```
+
+En PowerShell:
 
 ```powershell
-uv sync --frozen --group analysis --group dev
-uv run --no-sync python -W error scripts/run_checks.py
-uv run --no-sync python -m uvicorn no2_madrid.api.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+if (-not (Test-Path -LiteralPath .env)) {
+    Copy-Item -LiteralPath .env.example -Destination .env
+}
 ```
+
+Configurar, sin subir el archivo a Git:
+
+```dotenv
+AI_PROVIDER=google
+GOOGLE_MODEL=gemini-3.1-flash-lite
+GOOGLE_API_KEY=tu_clave_privada
+```
+
+Reiniciar Uvicorn y pulsar **Analizar con Gemini** en el dashboard. El backend
+envía un resumen de evidencias y valida la respuesta estructurada. Gemini explica
+el resultado numérico de XGBoost; no sustituye al modelo. Si falla el proveedor,
+se comunica su indisponibilidad y el pronóstico sigue visible. No se etiqueta
+una plantilla o una respuesta simulada como análisis real.
+
+En producción, configurar las variables en el servicio de alojamiento; no
+subir `.env`. La clave `NO2_API_API_KEY` protege el acceso al panel y es distinta
+de la de Google. Ver [AI_USAGE.md](AI_USAGE.md) para proveedor, tarea y modelo.
+
+### Reconstruir datos y entrenamiento completos
+
+La instantánea permite demostrar el producto, pero no sustituye al dataset
+completo para entrenar. Para reconstruirlo, seguir los apartados de ejecución,
+features, entrenamiento y selección temporal de este README y la guía de
+[reproducibilidad](docs/REPRODUCIBILIDAD.md). El histórico de tráfico contiene
+archivos grandes y su preparación inicial puede tardar.
+
+Los módulos se ejecutan con `python -m no2_madrid.<módulo>`, como se muestra
+en los ejemplos de cada etapa.
+
+## Aplicación, despliegue y documentación
 
 Dashboard: **http://127.0.0.1:8000/**. API interactiva: `/docs` si está habilitada.
 Para desplegar en Render: [configuración y pasos](docs/RENDER.md). El repositorio
@@ -32,7 +164,7 @@ La URL indicada es local; no se declara un despliegue público que no se ha real
 | Actualizar e inferir | `python -m no2_madrid.orchestration.realtime` |
 | CI Linux/Windows y contenedor | [Workflow](.github/workflows/ci.yml) · [ejecuciones remotas](https://github.com/jiehao-xu/no2_madrid/actions/workflows/ci.yml) |
 | Evidencia local y distinción frente a CI remota | [Validación de entrega](docs/EVIDENCIAS.md) |
-| Declaración de uso de IA y referencias | [Uso de IA](docs/USO_IA.md) |
+| Declaración de uso de IA y referencias | [Proveedor, tarea y modelo](AI_USAGE.md) · [Declaración ampliada](docs/USO_IA.md) |
 | Exposición de 5–7 minutos y contingencias | [Guion de demo](docs/DEMO.md) |
 
 La CI se activa al subir el workflow. Tener tests verdes localmente no equivale
@@ -70,6 +202,19 @@ src/no2_madrid/
     runtime.py
     ledger.py
     monitor.py
+    explain.py
+  delivery/
+    bundle.py
+    serve.py
+  api/
+    main.py
+    config.py
+    dependencies.py
+    routers/
+    schemas/
+    services/
+    repositories/
+    static/
 ```
 
 `analysis/eda.py` contiene el EDA y el informe; `features/engineering.py`
@@ -794,6 +939,11 @@ servicio externo ni configura el arranque automático del planificador.
 
 ## Dashboard y asistente Gemini
 
+Proveedor: **Google Gemini API**. Modelo de referencia: **`gemini-3.1-flash-lite`**,
+configurable mediante `GOOGLE_MODEL`. Tarea: generar explicaciones en español
+sobre la predicción de NO₂, sus contribuciones SHAP y los horarios históricos.
+La implementación utiliza peticiones REST desde el backend.
+
 La interfaz visual está en `http://127.0.0.1:8000/dashboard`; la raíz `/`
 redirige a ella y la información técnica de la API queda en `/api`. Utiliza el
 mismo proceso de Uvicorn y no necesita Node ni un servidor frontend adicional.
@@ -856,3 +1006,57 @@ no una garantía de calidad del aire ni una recomendación sanitaria personaliza
 Las pruebas específicas están en `tests/test_dashboard.py`: verifican contratos,
 protección de claves, zonas horarias, caché y fallos de Gemini con llamadas
 simuladas, horarios con datos suficientes y coherencia de las contribuciones.
+
+## Fuentes, motivación y atribución
+
+Las observaciones utilizadas proceden del **Ayuntamiento de Madrid, Portal de
+Datos Abiertos**. El NO₂ aporta la variable objetivo; meteorología, tráfico y
+calendario aportan variables candidatas cuya utilidad se evalúa temporalmente,
+sin suponer relaciones causales. La selección final utiliza aire, meteorología
+y calendario; el tráfico sigue disponible en el dataset integrado.
+
+| Fuente | Conjunto municipal y uso actual |
+|---|---|
+| Calidad del aire | [Histórico horario](https://datos.madrid.es/api/3/action/package_show?id=201200-0-calidad-aire-horario), magnitud NO₂ y medias entre estaciones |
+| Aire en tiempo real | [Mediciones acumuladas](https://datos.madrid.es/api/3/action/package_show?id=300755-0-calidad-aire-tiempo-real-acumula) para el ciclo incremental |
+| Meteorología | [Datos horarios](https://datos.madrid.es/api/3/action/package_show?id=300352-0-meteorologicos-horarios), incluidas las componentes de dirección del viento |
+| Tráfico | [Histórico de puntos de medida](https://datos.madrid.es/api/3/action/package_show?id=208627-0-transporte-ptomedida-historico), agregación por sensor y posteriormente para Madrid |
+| Calendario | [Calendario laboral de Madrid](https://datos.madrid.es/api/3/action/package_show?id=300082-0-calendario_laboral), unido mediante la fecha local |
+
+Atribución: Ayuntamiento de Madrid. En el proyecto se han limpiado, validado,
+transformado y agregado las fuentes originales. Consultar las condiciones de
+reutilización de cada ficha antes de redistribuir los datos. El proyecto no
+implica respaldo o aprobación del Ayuntamiento. Las condiciones de los datos
+no establecen por sí solas la licencia del código del repositorio.
+
+Los sensores disponibles pueden cambiar: su recuento no equivale a una red
+constante ni a la cantidad total de circulación. Las intensidades conservan su
+unidad de vehículos/hora; no se convierten en totales de vehículos y el número
+de muestras no se interpreta como una duración. El XML usado no proporciona
+la velocidad media, por lo que queda fuera del esquema operativo.
+
+La cobertura de NO₂, los huecos y las mediciones invalidadas se conservan para
+controles de calidad. La imputación de entradas corresponde al pipeline del
+modelo, ajustado con entrenamiento; la etiqueta ausente no se imputa. La
+latencia de una hora utilizada es una hipótesis operativa de entrenamiento,
+no una garantía de publicación del Ayuntamiento.
+
+## Mejoras futuras: horizontes diarios y mensuales
+
+Las siguientes ampliaciones están planteadas como trabajo futuro:
+
+- Una curva con predicciones para cada una de las próximas 24 horas.
+- Pronósticos diarios para los próximos 7 o 30 días.
+- Predicción de una media mensual de NO₂.
+- Intervalos de predicción con cobertura comprobada sobre datos reservados.
+
+Estos objetivos requieren redefinir etiquetas y entradas, entrenar para cada
+horizonte y resolver la disponibilidad futura de meteorología o tráfico. Su
+evaluación debe respetar el orden temporal, comparar con referencias sencillas
+y reportar errores por horizonte. Una nueva selección necesita una evaluación
+independiente; no debe reutilizarse el test de 2026 ya consultado para elegir
+otra configuración.
+
+El modelo operativo actual mantiene un único objetivo horario a 24 horas.
+Gemini no genera esa curva futura ni convierte este modelo en un predictor
+diario o mensual.
