@@ -9,15 +9,19 @@ import joblib
 
 from no2_madrid.delivery.bundle import export_bundle
 from no2_madrid.processing.utils import PROCESSED_DIR
+from no2_madrid.modeling.published_metrics import export_metrics
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--processed-dir", type=Path, default=PROCESSED_DIR)
+    parser.add_argument("--evaluation", type=Path, default=Path("reports/modeling/tuning/test_evaluation.json"),
+                        help="Evaluación ya guardada del modelo; no se vuelve a evaluar test")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     snapshot = root / "artifacts/render/demo_bundle.zip"
     result = export_bundle(args.processed_dir, snapshot)
+    export_metrics(args.evaluation, result["manifest"]["model_sha256"], root / "artifacts/models/metrics.json")
     with ZipFile(snapshot) as archive:
         model_bytes = archive.read("models/final_24h.joblib")
     model_path = root / "artifacts/models/final_24h.joblib"

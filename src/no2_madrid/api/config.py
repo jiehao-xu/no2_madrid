@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     google_api_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("GOOGLE_API_KEY", "GEMINI_API_KEY", "NO2_API_GOOGLE_API_KEY"))
     google_model: str = Field(default="gemini-3.1-flash-lite", validation_alias=AliasChoices("GOOGLE_MODEL", "NO2_API_GOOGLE_MODEL"))
     gemini_timeout_seconds: int = Field(default=40, ge=5, le=90)
+    gemini_max_retries: int = Field(default=2, ge=0, le=2)
     render_external_hostname: str | None = Field(default=None, validation_alias="RENDER_EXTERNAL_HOSTNAME")
 
     @model_validator(mode="after")

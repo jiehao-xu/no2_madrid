@@ -5,6 +5,8 @@ localmente y se publican en **GitHub Releases**; se excluyen por `.gitignore`.
 El cambio no elimina las copias presentes en commits antiguos.
 
 - `models/metadata.json`: modelo XGBoost congelado, 61 predictores, horizonte 24 h.
+- `models/metrics.json`: evaluación histórica del mismo hash de modelo, comparación
+  con persistencia, episodios altos y límites; no contiene datos de entrenamiento.
 - `render/manifest.json`: contenido, fechas y firmas de la instantánea de 28 días.
 - `render/demo_bundle.zip.sha256`: firma del paquete local.
 - [`deployment/artifact.json`](../deployment/artifact.json): versión fija, asset,
@@ -15,6 +17,10 @@ explicaciones y estado incremental. Conserva las fechas originales y no contiene
 `.env`, claves ni archivos brutos del histórico. No se reentrena al desplegar.
 
 Preparar una actualización desde la pipeline local y publicar **un tag nuevo**:
+
+Debe existir `reports/modeling/tuning/test_evaluation.json` de ese modelo.
+`prepare_render.py --evaluation RUTA` permite indicar otra evaluación guardada;
+se comprueba el SHA256 y nunca se vuelve a evaluar el test durante el empaquetado.
 
 ```bash
 uv run --no-sync python -m no2_madrid.orchestration.realtime

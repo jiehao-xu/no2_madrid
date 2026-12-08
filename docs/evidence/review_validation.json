@@ -1,0 +1,25 @@
+{
+  "tests": {
+    "started_at": "2026-12-08T14:45:09.836541+00:00",
+    "finished_at": "2026-12-08T14:45:35.360885+00:00",
+    "duration_seconds": 25.524,
+    "python": "3.13.15",
+    "platform": "Windows",
+    "commit": "7502a16ebb2c3b08e6e543f033952f217df0edf6",
+    "working_tree_dirty": true,
+    "tests_run": 149,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "failed_tests": [],
+    "scope": "Datos sintéticos de tests; sin claves, llamadas de Gemini ni reevaluación del test real de 2026"
+  },
+  "source_sha256": "9b78d5e5057bd0bd7af32f7a330d79b3f6204efda73ee06a95ffe8a607973dad",
+  "source_scope": "src, tests, scripts, Dockerfile, .dockerignore, compose.yaml; sorted relative paths and raw bytes",
+  "model_sha256": "127264937db10bc7230c293b130966c74424083ece153f920027fc644d9356f1",
+  "historical_model_test_rerun": false,
+  "real_provider_called": false,
+  "docker_validation": "Not run: Docker daemon unavailable",
+  "remote_ci_verified": false
+}

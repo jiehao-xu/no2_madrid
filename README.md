@@ -632,6 +632,29 @@ El artefacto de esta etapa es `final_24h.joblib`; incluye el pipeline ajustado
 y su lista de variables seleccionadas. La tabla de episodios altos y su sesgo
 deben revisarse junto al error global. El informe HTML es autónomo y exportable.
 
+### Resultados del modelo distribuido
+
+La evaluación guardada se publica en [artifacts/models/metrics.json](artifacts/models/metrics.json).
+Su `identity.model_sha256` coincide con `metadata.json` y con el modelo fijado en
+`deployment/artifact.json`. El test comprende objetivos de enero a octubre de 2026;
+estas métricas no son una medición del rendimiento posterior al despliegue.
+
+| Evaluación | Casos | MAE XGBoost | MAE persistencia | RMSE XGBoost | RMSE persistencia |
+|---|---:|---:|---:|---:|---:|
+| Test completo | 7.248 | 7,95 | 9,66 | 11,11 | 14,08 |
+| Episodios altos | 157 | 30,64 | 25,11 | 33,25 | 31,59 |
+
+Los errores se expresan en µg/m³. El modelo reduce el MAE global un 17,7 %, pero
+**pierde contra persistencia en episodios altos y subestima sus concentraciones**:
+el sesgo en ese subconjunto es −30,64 µg/m³. Los episodios se definen mediante
+el percentil 95 de desarrollo (61,40 µg/m³), fijado sin usar el test. La mejora
+global no permite presentar el modelo como fiable para anticipar picos.
+Una mejora futura requiere validación anterior al test y una evaluación nueva
+independiente; no se ajustará el modelo para mejorar retrospectivamente 2026.
+
+`scripts/prepare_render.py` exporta ese resumen desde la evaluación existente y
+rechaza un hash diferente. No vuelve a inferir ni a evaluar el test.
+
 ```python
 from no2_madrid.modeling.predict import predict_from_artifact
 
@@ -982,9 +1005,16 @@ la memoria de la pestaña. Compose pasa las variables del proveedor al contenedo
 El asistente se ejecuta al pulsar **Analizar con Gemini** o una pregunta sugerida.
 Devuelve explicación, contexto de horarios y limitaciones en JSON validado.
 El contexto temporal se expresa en hora de Madrid. Usa caché en memoria de
-15 minutos por evidencia/modelo/pregunta y admite un análisis simultáneo por
-proceso. No hace reintentos de pago implícitos. Si falta la clave, hay una cuota
-agotada o falla Google, se devuelve 503 y el resto del panel continúa disponible.
+15 minutos por proveedor/modelo/evidencia/pregunta y admite un análisis simultáneo
+por proceso. El cliente implementa `AssistantClient`, inyectable en FastAPI.
+Para HTTP 429/500/502/503/504 realiza hasta dos reintentos con espera exponencial;
+`NO2_API_GEMINI_MAX_RETRIES=0` los desactiva. Respeta `Retry-After` numérico hasta
+10 segundos; esperas mayores producen indisponibilidad. No repite timeouts ni
+respuestas inválidas. Los reintentos pueden generar consumo adicional.
+Si falta la clave, se agotan los intentos o falla Google, devuelve 503 y el resto
+del panel continúa disponible. `AI_PROVIDER=mock` permite probar el mismo contrato
+sin claves ni red: devuelve una respuesta fija marcada como simulación y el panel
+la identifica como mock. No hay un cambio automático a mock ante fallos reales.
 La caché y el bloqueo son locales a cada worker; no constituyen una cuota global.
 
 ### Explicación fiel de cada pronóstico

@@ -11,7 +11,7 @@ import pandas as pd
 from pydantic import SecretStr
 
 from no2_madrid.api.schemas.observations import Observation
-from no2_madrid.api.services import assistant_service
+from no2_madrid.api.services import assistant_service, assistant_client
 from no2_madrid.api.services.dashboard_service import load_explanation
 from no2_madrid.api.repositories.memory import InMemoryObservationRepository
 from no2_madrid.modeling.explain import explain_features, save_explanation
@@ -54,7 +54,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(data["historical_profile"]["basis"], "historical_median")
 
     def test_gemini_is_not_called_when_unconfigured(self):
-        with patch.object(assistant_service.requests, "post") as post:
+        with patch.object(assistant_client.requests, "post") as post:
             response = self.client.post("/assistant/analyze", json={"question": "Explica los datos"})
         self.assertEqual(response.status_code, 503)
         post.assert_not_called()
@@ -66,7 +66,7 @@ class DashboardTests(unittest.TestCase):
                      "drivers_explanation":"Sin explicación archivada, no atribuyo factores.", "limitations":["No hay una curva horaria futura."]}
         reply = Mock(status_code=200)
         reply.json.return_value = {"candidates":[{"finishReason":"STOP", "content":{"parts":[{"text":json.dumps(narrative)}]}}]}
-        with patch.object(assistant_service.requests, "post", return_value=reply) as post:
+        with patch.object(assistant_client.requests, "post", return_value=reply) as post:
             first = self.client.post("/assistant/analyze", json={"question":"Explica este resultado"})
             second = self.client.post("/assistant/analyze", json={"question":"Explica este resultado"})
         self.assertEqual(first.status_code, 200)
@@ -81,12 +81,14 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("target_timestamp", first.json()["evidence"]["forecast"])
         self.assertTrue(first.json()["evidence"]["latest_observation"]["timestamp_madrid"].endswith("+01:00"))
         self.assertNotIn("provider-secret", first.text)
+        self.settings.google_api_key = None
+        self.assertEqual(self.client.post("/assistant/analyze", json={"question":"Explica este resultado"}).status_code, 503)
 
     def test_provider_errors_do_not_expose_upstream_body(self):
         assistant_service.CACHE.clear()
         self.settings.google_api_key = SecretStr("provider-test")
         reply = Mock(status_code=403, text="private-key-details")
-        with patch.object(assistant_service.requests, "post", return_value=reply):
+        with patch.object(assistant_client.requests, "post", return_value=reply):
             response = self.client.post("/assistant/analyze", json={"question":"Otra consulta de contexto"})
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("private-key-details", response.text)
@@ -96,6 +98,29 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.client.get("/dashboard").status_code, 200)
         self.assertEqual(self.client.get("/dashboard/data").status_code, 401)
         self.assertEqual(self.client.post("/assistant/analyze", json={}).status_code, 401)
+
+    def test_explicit_mock_is_labelled_and_does_not_call_google(self):
+        assistant_service.CACHE.clear()
+        self.settings.ai_provider = "mock"
+        with patch.object(assistant_client.requests, "post") as post:
+            response = self.client.post("/assistant/analyze", json={})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["provider"], "mock")
+        self.assertIn("Simulación", response.json()["narrative"]["summary"])
+        post.assert_not_called()
+        self.settings.ai_provider = "google"
+        self.assertEqual(self.client.post("/assistant/analyze", json={}).status_code, 503)
+
+    def test_client_can_be_injected_through_api_dependency(self):
+        from no2_madrid.api.routers.dashboard import get_assistant_client
+        self.app.dependency_overrides[get_assistant_client] = assistant_client.MockClient
+        response = self.client.post("/assistant/analyze", json={})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["provider"], "mock")
+
+    def test_unknown_provider_is_unavailable(self):
+        self.settings.ai_provider = "unknown"
+        self.assertEqual(self.client.post("/assistant/analyze", json={}).status_code, 503)
 
     def test_mismatching_explanation_is_never_used(self):
         path=self.root / "predictions/explanations" / f"{self.record.forecast_id}.json"

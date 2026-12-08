@@ -1,3 +1,5 @@
+import logging
+
 from no2_madrid.ingestion.downloader import (
     PROJECT_ROOT,
     get_resources,
@@ -6,6 +8,8 @@ from no2_madrid.ingestion.downloader import (
     same_content,
     save_content
 )
+
+LOGGER = logging.getLogger(__name__)
 
 
 # Identificadores
@@ -47,7 +51,7 @@ def download_calendar():
     # Comprobar si el calendario ha cambiado
     if same_content(content, file_path):
 
-        print("El calendario ya está actualizado")
+        LOGGER.info("El calendario ya está actualizado")
 
         return file_path
 
@@ -55,5 +59,7 @@ def download_calendar():
 
 
 if __name__ == "__main__":
+    from no2_madrid.ingestion.downloader import configure_logging
+    configure_logging()
 
     download_calendar()

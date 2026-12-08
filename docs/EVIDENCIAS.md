@@ -39,9 +39,11 @@ La evidencia de tests/contendores de esta entrega no hace llamadas de pago a Goo
 
 El workflow de GitHub Actions está preparado en `.github/workflows/ci.yml`.
 Las comprobaciones de esta página se ejecutaron **localmente en Windows y Docker**.
-No se ha hecho commit/push de los cambios ni se ha creado una ejecución remota
-de ese workflow desde esta sesión. El resultado local no se presenta como un
-check verde de GitHub.
+El historial local ya contiene commits posteriores a esa validación. La ejecución
+remota del commit de entrega debe verificarse en
+[GitHub Actions](https://github.com/jiehao-xu/no2_madrid/actions/workflows/ci.yml);
+esta página no acredita un check remoto verde. Los recuentos anteriores describen
+la validación del 6 de diciembre, no el estado de cada revisión posterior.
 
 Para cerrar ese punto de la rúbrica:
 
@@ -53,6 +55,35 @@ Para cerrar ese punto de la rúbrica:
 Las revisiones locales aún no publicadas se identifican con un hash del contenido
 del código en el JSON de evidencia. El commit base no se presenta como si ya
 contuviera esas modificaciones.
+
+## Métricas que acompañan al modelo
+
+[../artifacts/models/metrics.json](../artifacts/models/metrics.json) publica la
+evaluación guardada del modelo de despliegue, identificado por SHA256. Incluye
+las comparaciones globales y de episodios altos: el MAE global es 7,95 frente
+a 9,66 de persistencia, pero en episodios altos es 30,64 frente a 25,11 µg/m³.
+La publicación del resumen no ejecuta inferencia ni vuelve a evaluar el test.
+
+La llamada real de Gemini está descrita en `docs/USO_IA.md`; los archivos locales
+`reports/gemini_validation.json` y `reports/gemini_dashboard_answer.txt` son
+evidencia de desarrollo excluida de Git. Las pruebas nuevas de contrato, mock y
+reintentos no se presentan como llamadas reales al proveedor.
+
+El historial local comienza el 3 de diciembre de 2026. No acredita trabajo previo
+ni continuidad con entregas anteriores. Las correcciones actuales se entregan
+con mensajes fieles y fechas reales, sin reconstruir un historial retrospectivo.
+
+## Revisión del 8 de diciembre de 2026
+
+La suite Windows con Python 3.13.15 pasó **149 pruebas, sin fallos, errores ni
+omisiones**, mediante `python -W error scripts/run_checks.py`. Incluye contrato
+del cliente de IA, mock explícito, errores permanentes, reintentos transitorios,
+límites de espera y correspondencia entre métricas y modelo distribuido.
+Resumen portable: [evidence/review_validation.json](evidence/review_validation.json).
+
+No se ha vuelto a evaluar el test histórico ni llamado a Gemini en esta revisión.
+Docker no pudo comprobarse porque su motor no estaba arrancado; los resultados
+Linux del 6 de diciembre no se atribuyen a estos cambios.
 
 ## Repetir las comprobaciones
 

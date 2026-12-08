@@ -101,6 +101,8 @@ def run_cycle(download=True, *, now=None, processed_dir=PROCESSED_DIR, model_pat
 
 
 def main():
+    from no2_madrid.ingestion.downloader import configure_logging
+    configure_logging()
     parser = argparse.ArgumentParser(description="Ejecutar una actualizacion completa y una prediccion de NO2")
     parser.add_argument("--no-download", action="store_true", help="Procesar los snapshots locales sin descargar")
     args = parser.parse_args()

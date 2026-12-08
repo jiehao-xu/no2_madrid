@@ -39,6 +39,13 @@ herramientas para modificar el dataset o el modelo. Las pruebas sustituyen sus
 llamadas por respuestas simuladas identificadas como fixtures. No se requiere
 una clave de Google para ejecutar la CI.
 
+Desde la revisión del 8 de diciembre, `AssistantClient` define el contrato de
+respuesta tipada, con implementaciones `GeminiClient` y `MockClient` e inyección
+en FastAPI. `AI_PROVIDER=mock` identifica explícitamente la simulación. El cliente
+real realiza hasta dos reintentos limitados para HTTP transitorios, con espera
+exponencial; no repite timeouts ni sustituye un fallo real por texto mock.
+Las pruebas verifican los reintentos y errores sin consumir la API de Google.
+
 Cuando el usuario solicita un análisis, esos datos agregados y su pregunta se
 envían al proveedor. Las claves permanecen en el servidor y no se incluyen en el
 repositorio, paquetes de demo, registros de evidencia ni frontend. Se recomienda

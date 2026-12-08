@@ -1,3 +1,5 @@
+import logging
+
 
 import argparse
 
@@ -15,6 +17,8 @@ from no2_madrid.ingestion.downloader import (
     same_content,
     save_content
 )
+
+LOGGER = logging.getLogger(__name__)
 
 
 # Identificadores de los datasets
@@ -47,7 +51,7 @@ def download_realtime():
 
         if same_content(content, last_file):
 
-            print("No hay cambios en los datos")
+            LOGGER.info("No hay cambios en los datos")
 
             return last_file
 
@@ -119,13 +123,13 @@ def download_historical(start_year=2023, revalidate=False):
 
         except Exception as error:
 
-            print(f"Error descargando {filename}: {error}")
+            LOGGER.error(f"Error descargando {filename}: {error}")
 
             failed.append(filename)
 
     if selected == 0:
 
-        print(
+        LOGGER.warning(
             f"No se encontraron recursos desde {start_year}"
         )
 
@@ -137,6 +141,8 @@ def download_historical(start_year=2023, revalidate=False):
 
 
 if __name__ == "__main__":
+    from no2_madrid.ingestion.downloader import configure_logging
+    configure_logging()
 
     parser = argparse.ArgumentParser()
 

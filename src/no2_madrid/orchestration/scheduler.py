@@ -5,10 +5,7 @@ from apscheduler.executors.pool import ThreadPoolExecutor
 from no2_madrid.orchestration.realtime import run_cycle, update_calendar, update_traffic, update_historical
 
 # Configuración de logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s"
-)
+from no2_madrid.ingestion.downloader import configure_logging
 
 
 def create_scheduler():
@@ -117,4 +114,5 @@ def main():
 
 
 if __name__ == "__main__":
+    configure_logging()
     main()

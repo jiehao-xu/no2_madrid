@@ -1,3 +1,6 @@
+import logging
+import os
+
 
 import requests
 import re
@@ -13,9 +16,17 @@ from zipfile import is_zipfile
 from urllib.parse import urlparse
 
 
+LOGGER = logging.getLogger(__name__)
+
 API_URL = "https://datos.madrid.es/api/3/action/package_show"
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def configure_logging():
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", os.environ.get("NO2_API_LOG_LEVEL", "INFO")).upper(),
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
 
 
 def get_resources(dataset_id):
@@ -102,7 +113,7 @@ def get_content(url, validator=None, attempts=3, *, session=None):
 
         except (requests.RequestException, CurlRequestException, ValueError) as error:
 
-            print(
+            LOGGER.warning(
                 f"Intento {attempt}/{attempts} fallido: {error}"
             )
 
@@ -130,7 +141,7 @@ def download_file(
 
     if file_path.exists() and not overwrite and not revalidate:
 
-        print(f"Ya existe: {file_path.name}")
+        LOGGER.info(f"Ya existe: {file_path.name}")
 
         return file_path
 
@@ -197,7 +208,7 @@ def download_file(
                                                   "last_modified": response.headers.get("Last-Modified")}), encoding="utf-8")
             metadata_temp.replace(metadata_path)
 
-            print(f"Descargado: {file_path.name}")
+            LOGGER.info(f"Descargado: {file_path.name}")
 
             return file_path
 
@@ -205,7 +216,7 @@ def download_file(
 
             temp_path.unlink(missing_ok=True)
 
-            print(
+            LOGGER.warning(
                 f"Intento {attempt}/{attempts} fallido "
                 f"para {file_path.name}: {error}"
             )
@@ -249,6 +260,6 @@ def save_content(content, file_path):
 
     temp_path.replace(file_path)
 
-    print(f"Guardado: {file_path.name}")
+    LOGGER.info(f"Guardado: {file_path.name}")
 
     return file_path

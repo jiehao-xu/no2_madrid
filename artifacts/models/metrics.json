@@ -1,0 +1,109 @@
+{
+  "identity": {
+    "model_sha256": "127264937db10bc7230c293b130966c74424083ece153f920027fc644d9356f1",
+    "selection_sha256": "8c0ba4ac3c2b41e88192f8aeeee81d8faab66452142dda89910110dcde06dcb7",
+    "test_sha256": "9c96d5b5a1fd4aa59df9a63dbc47de4db8eab3c18c724e0b03490b6a9a92b957",
+    "horizon_hours": 24,
+    "availability_delay_hours": 1,
+    "test_start_utc": "2026-01-01 00:00:00+00:00",
+    "reference_sha256": "6f43dca8db1ec52024d1b0b51d8b713b4aea9bd1120b453c462a76976f1073e2"
+  },
+  "model": "xgboost",
+  "feature_group": "air_calendar_weather",
+  "feature_count": 61,
+  "metrics": {
+    "mae": 7.9518847282157274,
+    "rmse": 11.114883694066743,
+    "r2": 0.45423476865773904,
+    "bias": 1.1646029486307001,
+    "samples": 7248
+  },
+  "comparison": [
+    {
+      "model": "selected_model",
+      "mae": 7.9518847282157274,
+      "rmse": 11.114883694066743,
+      "r2": 0.45423476865773904,
+      "bias": 1.1646029486307001,
+      "samples": 7248
+    },
+    {
+      "model": "persistence",
+      "mae": 9.657190371175037,
+      "rmse": 14.080317144826486,
+      "r2": 0.12416782896536105,
+      "bias": 0.0006453359642245325,
+      "samples": 7248
+    }
+  ],
+  "common_baselines": [
+    {
+      "model": "selected_model",
+      "mae": 7.942330747473356,
+      "rmse": 11.107739387642496,
+      "r2": 0.45466969403780333,
+      "bias": 1.1670147644589373,
+      "samples": 7226
+    },
+    {
+      "model": "persistence",
+      "mae": 9.643665514700064,
+      "rmse": 14.067642267897266,
+      "r2": 0.12531656431982174,
+      "bias": -0.003516477946374796,
+      "samples": 7226
+    },
+    {
+      "model": "seasonal_48h",
+      "mae": 10.875445275491305,
+      "rmse": 15.752147649525783,
+      "r2": -0.09669993603450222,
+      "bias": 0.008762725198843638,
+      "samples": 7226
+    },
+    {
+      "model": "seasonal_168h",
+      "mae": 11.642721143543957,
+      "rmse": 17.171382795842664,
+      "r2": -0.30322322230168886,
+      "bias": -0.19735922999891262,
+      "samples": 7226
+    }
+  ],
+  "high_no2_threshold_development_p95": 61.4046442687747,
+  "high_no2_metrics": [
+    {
+      "model": "selected_model",
+      "mae": 30.642456476099134,
+      "rmse": 33.24770131550062,
+      "r2": -9.415886905998835,
+      "bias": -30.642456476099134,
+      "samples": 157
+    },
+    {
+      "model": "persistence",
+      "mae": 25.113811334055036,
+      "rmse": 31.594985177861176,
+      "r2": -8.406094094992866,
+      "bias": -20.090423201832785,
+      "samples": 157
+    }
+  ],
+  "weekly_block_bootstrap": {
+    "delta_mae_model_minus_persistence": -1.7053056429593116,
+    "ci95_lower": -2.3129315110928985,
+    "ci95_upper": -1.0233886223125783,
+    "block_days": 7,
+    "resamples": 2000,
+    "seed": 42
+  },
+  "start_origin_utc": "2026-01-01 00:00:00+00:00",
+  "end_target_utc": "2026-10-31 23:00:00+00:00",
+  "policy": "Una selección congelada; el resultado no modifica modelo, variables ni parámetros",
+  "unit": "ug/m3",
+  "limitations": [
+    "En episodios altos el modelo pierde contra persistencia y subestima el NO2.",
+    "La mejora global no acredita precisión por barrio ni exposición personal.",
+    "Evaluación histórica guardada; no mide el rendimiento posterior al despliegue."
+  ]
+}

@@ -1,3 +1,5 @@
+import logging
+
 
 import argparse
 import xml.etree.ElementTree as ET
@@ -15,6 +17,8 @@ from no2_madrid.ingestion.downloader import (
     download_file,
     save_content
 )
+
+LOGGER = logging.getLogger(__name__)
 
 
 # Identificadores de los datasets
@@ -77,7 +81,7 @@ def download_realtime():
     # Evitar duplicados
     if file_path.exists() and file_path.read_bytes() == content:
 
-        print(f"Ya existe: {file_path.name}")
+        LOGGER.info(f"Ya existe: {file_path.name}")
 
         return file_path
 
@@ -117,13 +121,13 @@ def download_historical(start_year=2023, revalidate=False):
 
         except Exception as error:
 
-            print(f"Error descargando {filename}: {error}")
+            LOGGER.error(f"Error descargando {filename}: {error}")
 
             failed.append(filename)
 
     if selected == 0:
 
-        print(
+        LOGGER.warning(
             f"No se encontraron recursos desde {start_year}"
         )
 
@@ -135,6 +139,8 @@ def download_historical(start_year=2023, revalidate=False):
 
 
 if __name__ == "__main__":
+    from no2_madrid.ingestion.downloader import configure_logging
+    configure_logging()
 
     parser = argparse.ArgumentParser()
 

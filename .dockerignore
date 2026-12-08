@@ -4,6 +4,9 @@
 .env.*
 data
 reports
-artifacts
+artifacts/**
+!artifacts/models/
+!artifacts/models/metadata.json
+!artifacts/models/metrics.json
 __pycache__
 *.pyc

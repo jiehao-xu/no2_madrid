@@ -2,19 +2,15 @@
 
 import hashlib
 import json
-import logging
 from threading import Lock
 from time import monotonic
-from urllib.parse import quote
 
-import requests
-from pydantic import ValidationError
 
 from no2_madrid.api.exceptions import APIError
 from no2_madrid.api.schemas.assistant import AssistantNarrative
+from no2_madrid.api.services.assistant_client import AssistantClient, ProviderUnavailable, get_client
 
 
-LOGGER = logging.getLogger("no2_madrid.api")
 LOCK = Lock()
 CACHE = {}
 SYSTEM = """Eres el asistente de datos de Aire Madrid. Responde en español claro y breve.
@@ -60,13 +56,15 @@ def evidence_context(data):
             "warnings": data["warnings"], "limitations": data["limitations"]}
 
 
-def analyze(settings, data, question):
-    if settings.ai_provider.lower() not in ("google", "gemini") or settings.google_api_key is None:
-        raise AssistantUnavailable("Configura AI_PROVIDER=google, GOOGLE_API_KEY y GOOGLE_MODEL en el servidor")
+def analyze(settings, data, question, client: AssistantClient | None = None):
+    try:
+        client = client if client is not None else get_client(settings)
+    except ProviderUnavailable:
+        raise AssistantUnavailable() from None
     if data["forecast"] is None and data["observation"] is None:
         raise AssistantUnavailable("No hay datos suficientes para que Gemini los analice")
     context = evidence_context(data)
-    digest = hashlib.sha256(json.dumps([settings.google_model, context, question], sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps([client.provider, client.model, context, question], sort_keys=True).encode()).hexdigest()
     cached = CACHE.get(digest)
     if cached is not None and monotonic()-cached[0] < 900:
         return {**cached[1], "cached": True}
@@ -77,26 +75,14 @@ def analyze(settings, data, question):
                    "contents": [{"role": "user", "parts": [{"text": json.dumps({"evidence": context, "question": question}, ensure_ascii=False)}]}],
                    "generationConfig": {"temperature": .2, "maxOutputTokens": 4096, "responseMimeType": "application/json",
                                         "responseJsonSchema": AssistantNarrative.model_json_schema()}}
-        # Clave en cabecera, nunca en URL ni en logs. No hay reintentos de pago implícitos.
-        response = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{quote(settings.google_model, safe='')}:generateContent",
-                                 headers={"x-goog-api-key": settings.google_api_key.get_secret_value()}, json=payload,
-                                 timeout=(10, settings.gemini_timeout_seconds))
-        if response.status_code != 200:
-            LOGGER.warning("gemini_unavailable status=%s", response.status_code)
-            raise AssistantUnavailable()
-        result = response.json()
-        candidate = result.get("candidates", [{}])[0]
-        if candidate.get("finishReason") != "STOP":
-            raise AssistantUnavailable("Gemini no ha podido completar un análisis verificable. Puedes volver a intentarlo")
-        text = "".join(part.get("text", "") for part in candidate.get("content", {}).get("parts", []) if not part.get("thought"))
-        narrative = AssistantNarrative.model_validate_json(text)
-        output = {"provider": "google", "model": settings.google_model, "forecast_id": (data["forecast"] or {}).get("forecast_id"),
+        narrative = client.generate(payload)
+        output = {"provider": client.provider, "model": client.model, "forecast_id": (data["forecast"] or {}).get("forecast_id"),
                   "narrative": narrative.model_dump(), "evidence": context, "cached": False}
         if len(CACHE) >= 32:
             CACHE.clear()
         CACHE[digest] = (monotonic(), output)
         return output
-    except (requests.RequestException, ValueError, IndexError, TypeError, ValidationError):
+    except ProviderUnavailable:
         raise AssistantUnavailable() from None
     finally:
         LOCK.release()

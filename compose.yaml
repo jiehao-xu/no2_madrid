@@ -11,6 +11,8 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-google}
       GOOGLE_MODEL: ${GOOGLE_MODEL:-gemini-3.1-flash-lite}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      NO2_API_GEMINI_MAX_RETRIES: ${NO2_API_GEMINI_MAX_RETRIES:-2}
+      NO2_API_GEMINI_TIMEOUT_SECONDS: ${NO2_API_GEMINI_TIMEOUT_SECONDS:-40}
     volumes:
       # El registro se abre en mode=ro; SQLite puede necesitar archivos auxiliares WAL.
       - ./data/processed:/app/data/processed
