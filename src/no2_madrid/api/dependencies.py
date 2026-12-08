@@ -17,7 +17,11 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 def get_settings(request: Request) -> Settings:
-    return request.app.state.settings
+    settings = request.app.state.settings
+    target = getattr(request.app.state, "active_processed_dir", None)
+    if target is not None:
+        return settings.model_copy(update={"processed_dir": target, "deployment_mode": "scheduled"})
+    return settings
 
 
 def get_now() -> datetime:

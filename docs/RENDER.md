@@ -1,15 +1,15 @@
 # Despliegue de API y dashboard en Render
 
-El servicio preparado es una **demo con instantánea real**, no una pipeline de
-ingesta continua. Incluye la API, dashboard, modelo y resultados archivados.
-El panel lo indica y conserva los controles de antigüedad de las observaciones
-y predicciones. La persistencia y el proceso de APScheduler requieren una
-arquitectura adicional si se quieren actualizaciones automáticas en la nube.
+El servicio incluye API, dashboard y Gemini con una instantánea fija. El código
+de actualización incremental y consulta de un canal remoto está preparado, pero
+**no está activado**: no hay publicación horaria ni creación automática de ramas.
+Ver [implementación y estado](ACTUALIZACION_AUTOMATICA.md).
 
 ## Archivos que deben estar en GitHub
 
 - `render.yaml`, `Dockerfile` y código actualizado.
 - `deployment/artifact.json`: versión fija, ID del asset, tamaño y SHA256.
+- `deployment/channel.json`: canal público de actualizaciones y modelo autorizado.
 - `artifacts/`: metadatos y checksums, sin binarios.
 
 No subir `data/processed/`, `data/raw/`, `.env`, `.joblib` ni el ZIP. El modelo y
@@ -63,6 +63,7 @@ Variables del formulario:
 | `NO2_API_ALLOWED_HOSTS` | `["localhost","127.0.0.1"]` |
 | `NO2_API_PROCESSED_DIR` | `/app/data/processed` |
 | `NO2_API_ARTIFACT_MANIFEST` | `/app/deployment/artifact.json` |
+| `NO2_API_UPDATE_CHANNEL` | No configurar: canal remoto desactivado por decisión del autor |
 | `NO2_API_DEPLOYMENT_MODE` | `snapshot` |
 | `AI_PROVIDER` | `google` |
 | `GOOGLE_MODEL` | `gemini-3.1-flash-lite`, o el modelo configurado por el autor |
@@ -97,7 +98,9 @@ Al arrancar con el directorio de datos vacío:
 
 En un servicio con almacenamiento efímero, la instantánea se restaura otra vez
 tras perderse los archivos. No se conserva el historial creado después del arranque.
-Actualizar el panel sólo vuelve a consultar el backend. Para renovar la instantánea
+Actualizar el panel vuelve a consultar el backend; no inicia ingesta. El workflow
+preparado sólo admite ejecución manual y no publica. Render conserva la semilla fija.
+Para renovar manualmente la instantánea fija de respaldo
 hay que preparar y publicar una versión nueva, subir su manifiesto y volver a desplegar:
 
 ```bash

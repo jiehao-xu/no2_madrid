@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --group analysis --group dev
 COPY tests/ ./tests/
 COPY deployment/ ./deployment/
-COPY scripts/run_checks.py ./scripts/run_checks.py
+COPY scripts/ ./scripts/
 CMD ["uv", "run", "--no-sync", "python", "-W", "error", "scripts/run_checks.py"]
 
 FROM python:3.13-slim

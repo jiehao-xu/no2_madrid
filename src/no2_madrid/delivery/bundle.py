@@ -22,6 +22,55 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def portable_file_state(source, staging):
+    """Índices de los snapshots estables de Actions; nunca rutas absolutas del runner."""
+    path = source/"incremental/state.json"
+    if not path.is_file():
+        return {}
+    state = json.loads(path.read_text(encoding="utf-8"))
+    result = {}
+    raw = (source.parent/"raw").resolve()
+    for filename, entry in state.get("files", {}).items():
+        candidate = Path(filename).resolve()
+        if not candidate.is_relative_to(raw) or candidate.name not in {"current.csv", "current.xml", "calendar.csv"}:
+            continue
+        record = dict(entry)
+        if record.get("index"):
+            index = Path(record["index"]).resolve()
+            if not index.is_relative_to((source/"incremental/indexes").resolve()) or not index.is_file():
+                continue
+            relative = index.relative_to(source.resolve())
+            destination = staging/relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(index, destination)
+            record["index"] = "@processed/" + relative.as_posix()
+        result["@raw/" + candidate.relative_to(raw).as_posix()] = record
+    return result
+
+
+def restore_file_state(staging, target, members):
+    path = staging/"incremental/state.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    restored = {}
+    for filename, entry in state.get("files", {}).items():
+        if not filename.startswith("@raw/"):
+            raise ValueError("Estado incremental sin rutas portátiles")
+        relative = PurePosixPath(filename.removeprefix("@raw/"))
+        if relative.is_absolute() or ".." in relative.parts or "\\" in filename or ":" in filename:
+            raise ValueError("Ruta no permitida en el estado incremental")
+        record = dict(entry)
+        if record.get("index"):
+            relative_index = record["index"].removeprefix("@processed/")
+            if not record["index"].startswith("@processed/incremental/indexes/") or relative_index not in members:
+                raise ValueError("Índice no incluido en el paquete")
+            record["index"] = str(target.joinpath(*PurePosixPath(relative_index).parts))
+        # La fecha de descarga cambia en el nuevo runner: se compara el SHA256.
+        record.pop("mtime_ns", None)
+        restored[str(target.parent.joinpath("raw", *relative.parts).resolve())] = record
+    state["files"] = restored
+    atomic_json(path, state)
+
+
 def export_bundle(processed_dir, output, days=28):
     source, output = Path(processed_dir).resolve(), Path(output).resolve()
     if not 8 <= days <= 31:
@@ -46,16 +95,24 @@ def export_bundle(processed_dir, output, days=28):
                 shutil.copyfile(source/relative, target)
         # Conservar prioridad y agregaciones para continuar incrementalmente en otro equipo.
         watermarks = {}
+        state_path = source/"incremental/state.json"
+        original_state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
+        if "calendar" in original_state.get("watermarks", {}):
+            watermarks["calendar"] = original_state["watermarks"]["calendar"]
         for name in ["air_quality", "weather", "traffic"]:
-            for kind in ["hourly", "versions"]:
+            kinds = ["hourly", "versions", "records"] + (["intervals", "events"] if name == "traffic" else [])
+            for kind in kinds:
                 root=source/"incremental"/name/kind
                 if root.is_dir():
-                    subset=read_store(root, start=start, end=end)
+                    lower = max(start, end-pd.Timedelta(hours=2)) if kind in {"intervals", "events"} else start
+                    subset=read_store(root, start=lower, end=end)
                     if not subset.empty:
                         replace_hours(staging/"incremental"/name/kind, subset, subset.timestamp)
                         if kind=="hourly":
-                            watermarks[name]={"max_event_timestamp": subset.timestamp.max().isoformat()}
-        atomic_json(staging/"incremental/state.json", {"version":1,"initialized":True,"files":{},"watermarks":watermarks,
+                            watermarks[name]={**original_state.get("watermarks", {}).get(name, {}),
+                                              "max_event_timestamp": subset.timestamp.max().isoformat()}
+        file_state = portable_file_state(source, staging)
+        atomic_json(staging/"incremental/state.json", {"version":1,"initialized":True,"files":file_state,"watermarks":watermarks,
                     "pending_hours":[],"pending_dates":[],"integrated_start":frame.timestamp.min().isoformat(),"integrated_through":end.isoformat()})
         ledger=staging/"predictions/forecasts.sqlite"
         ledger.parent.mkdir(parents=True,exist_ok=True)
@@ -65,12 +122,18 @@ def export_bundle(processed_dir, output, days=28):
             reader.backup(writer)
             writer.execute("PRAGMA journal_mode=DELETE")
             rows=writer.execute("SELECT forecast_id FROM forecasts").fetchall()
+            recent_ids = {row[0] for row in writer.execute(
+                "SELECT forecast_id FROM forecasts WHERE origin_timestamp >= ?", (start.isoformat(),))}
             if not rows:
                 raise ValueError("La demo requiere al menos una predicción real archivada")
         finally:
             writer.close()
             reader.close()
+        # El ledger completo conserva la identidad de todos los pronósticos.
+        # Las explicaciones detalladas del paquete se limitan a su ventana de datos.
         for forecast_id, in rows:
+            if forecast_id not in recent_ids:
+                continue
             relative=Path("predictions/explanations")/f"{forecast_id}.json"
             if (source/relative).is_file():
                 (staging/relative).parent.mkdir(parents=True,exist_ok=True)
@@ -109,7 +172,7 @@ def import_bundle(archive_path, processed_dir):
     target.parent.mkdir(parents=True,exist_ok=True)
     with ZipFile(archive_path) as archive:
         infos=archive.infolist()
-        if len(infos)>200 or sum(info.file_size for info in infos)>256*1024*1024:
+        if len(infos)>4096 or sum(info.file_size for info in infos)>256*1024*1024:
             raise ValueError("Paquete de demo demasiado grande")
         names=[info.filename for info in infos]
         if len(names)!=len(set(names)):
@@ -136,6 +199,7 @@ def import_bundle(archive_path, processed_dir):
                 destination=staging.joinpath(*PurePosixPath(info.filename).parts)
                 destination.parent.mkdir(parents=True,exist_ok=True)
                 destination.write_bytes(archive.read(info))
+            restore_file_state(staging, target, manifest["files"])
             if staging.parent.resolve()!=target.parent/Path(temporary).name:
                 raise ValueError("Staging fuera del directorio esperado")
             if target.exists():

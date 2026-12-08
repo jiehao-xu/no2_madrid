@@ -16,6 +16,23 @@ from zipfile import ZipFile
 from no2_madrid.delivery.releases import download_asset
 
 
+def github_request(token, url, method="GET", data=None, content_type="application/json", missing_ok=False):
+    headers = {"Authorization": "Bearer " + token, "User-Agent": "no2-madrid-publisher",
+               "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2026-03-10",
+               "Content-Type": content_type}
+    body = json.dumps(data).encode() if isinstance(data, dict) else data
+    try:
+        with urlopen(Request(url, data=body, headers=headers, method=method), timeout=60) as response:
+            return json.load(response)
+    except HTTPError as error:
+        with error:
+            if missing_ok and error.code == 404:
+                return None
+            raise ValueError(f"GitHub HTTP {error.code} al publicar; no se modificó el manifiesto") from None
+    except (URLError, TimeoutError):
+        raise ValueError("No se pudo contactar con GitHub al publicar") from None
+
+
 def publishing_token(repository):
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token:
@@ -47,24 +64,14 @@ def publish(repository, tag, archive, output):
     base = f"https://api.github.com/repos/{repository}"
 
     def request(url, method="GET", data=None, content_type="application/json", missing_ok=False):
-        headers = {"Authorization": "Bearer " + token, "User-Agent": "no2-madrid-publisher",
-                   "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2026-03-10",
-                   "Content-Type": content_type}
-        body = json.dumps(data).encode() if isinstance(data, dict) else data
-        try:
-            with urlopen(Request(url, data=body, headers=headers, method=method), timeout=60) as response:
-                return json.load(response)
-        except HTTPError as error:
-            with error:
-                if missing_ok and error.code == 404:
-                    return None
-                raise ValueError(f"GitHub HTTP {error.code} al publicar; no se modificó el manifiesto") from None
-        except (URLError, TimeoutError):
-            raise ValueError("No se pudo contactar con GitHub al publicar") from None
+        return github_request(token, url, method, data, content_type, missing_ok)
 
     release = request(base + "/releases/tags/" + quote(tag, safe=""), missing_ok=True)
     if release is None:
+        commit = os.environ.get("GITHUB_SHA")
+        provenance = {"target_commitish": commit} if commit and re.fullmatch(r"[0-9a-f]{40}", commit) else {}
         release = request(base + "/releases", "POST", {
+            **provenance,
             "tag_name": tag, "name": "NO2 Madrid · " + tag, "draft": True,
             "body": "Instantánea real para demo: modelo congelado, datos horarios y predicciones archivadas. "
                     "Fechas originales; no es ingesta continua. Integridad SHA256 fijada en deployment/artifact.json."})
@@ -80,6 +87,8 @@ def publish(repository, tag, archive, output):
                 "asset_id": asset["id"], "asset_name": archive.name, "size_bytes": len(payload),
                 "sha256": checksum, "model_sha256": snapshot["model_sha256"],
                 "start_timestamp": snapshot["start_timestamp"], "end_timestamp": snapshot["end_timestamp"]}
+    if os.environ.get("GITHUB_SHA"):
+        manifest["producer_commit"] = os.environ["GITHUB_SHA"]
     with tempfile.TemporaryDirectory() as temporary:
         download_asset(manifest, Path(temporary) / "verified.zip", token)
     checksum_name = archive.name + ".sha256"

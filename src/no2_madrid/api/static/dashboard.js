@@ -52,6 +52,8 @@ function renderHours(data){const list=$('historical-hours');list.replaceChildren
   const profile=data.historical_profile;$('history-basis').textContent=`${profile.days_with_data} días con datos dentro de los últimos 28. Comparación de medianas entre las 08:00 y las 22:00, hora de Madrid. No anticipa el aire de mañana.`;
 }
 async function refresh(){const button=$('refresh-button');button.disabled=true;try{render(await request('/dashboard/data'));}catch(error){$('warning').hidden=false;$('warning').textContent=error.message;}finally{button.disabled=false;}}
+// Reconsultar el backend mientras el panel está abierto, sin iniciar llamadas a Gemini.
+setInterval(()=>{if(!document.hidden&&currentData&&!$('refresh-button').disabled)refresh();},300000);
 async function analyze(question){const button=$('analyze-button'),result=$('assistant-result');button.disabled=true;button.textContent='Gemini está analizando…';result.replaceChildren(node('p','empty','Contrastando la pregunta con los datos del panel…'));
   try{const response=await request('/assistant/analyze',{method:'POST',body:JSON.stringify({question:question||$('question').value.trim()||'Explica la predicción, sus principales factores y la comparación histórica de horarios.'})});const answer=node('div','assistant-answer'),n=response.narrative;
     if(response.forecast_id!==currentData?.forecast?.forecast_id)await refresh();

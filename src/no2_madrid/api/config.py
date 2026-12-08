@@ -12,7 +12,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="NO2_API_", env_file=".env", extra="ignore", populate_by_name=True)
     environment: Literal["development", "test", "production"] = "development"
     processed_dir: Path = Path(__file__).resolve().parents[3] / "data/processed"
-    deployment_mode: Literal["operational", "snapshot"] = "operational"
+    deployment_mode: Literal["operational", "snapshot", "scheduled"] = "operational"
+    update_channel: Path | None = None
     api_key: SecretStr | None = None
     cors_origins: list[str] = Field(default_factory=list)
     allowed_hosts: list[str] = Field(default_factory=lambda: ["localhost", "127.0.0.1", "[::1]", "testserver"])

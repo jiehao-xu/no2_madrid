@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "repository": "jiehao-xu/no2_madrid",
+  "manifest_url": "https://raw.githubusercontent.com/jiehao-xu/no2_madrid/operational-data/artifact.json",
+  "refresh_seconds": 300,
+  "model_sha256": "127264937db10bc7230c293b130966c74424083ece153f920027fc644d9356f1"
+}

@@ -1,0 +1,46 @@
+name: Preparar datos (manual, sin publicar)
+
+on:
+  workflow_dispatch:
+  # Sin schedule ni push: la automatización/publicación no está autorizada.
+
+concurrency:
+  group: operational-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      PYTHONUTF8: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.12.9'
+          enable-cache: true
+      - name: Instalar dependencias bloqueadas
+        run: uv sync --frozen --no-dev
+      - name: Preparar generación sin publicar ni avanzar el canal
+        run: uv run --no-sync python scripts/update_cloud.py
+      - name: Conservar evidencia del ciclo
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: operational-cycle-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/cloud/cycle.json
+            reports/cloud/summary.json
+          retention-days: 7

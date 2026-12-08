@@ -159,7 +159,13 @@ esos datos al arrancar y los identifica como demo. El ZIP y el modelo `.joblib`
 quedan fuera de Git y de la imagen Docker; no se entrena durante el despliegue.
 En un clon limpio, descargar la release con el comando anterior o reconstruir
 la pipeline según [reproducibilidad](docs/REPRODUCIBILIDAD.md).
-La URL indicada es local; no se declara un despliegue público que no se ha realizado.
+Aplicación desplegada: **https://no2-madrid.onrender.com/**. Render Free puede tardar
+en reactivarse tras un periodo sin visitas.
+
+**Actualización preparada, desactivada:** [GitHub Actions + canal opcional de Render](docs/ACTUALIZACION_AUTOMATICA.md).
+El código puede recuperar el estado incremental y generar paquetes nuevos, pero
+el workflow sólo se ejecuta manualmente y no publica. Render sigue con la
+instantánea fija; subir estos cambios no activa una publicación horaria.
 
 | Entregable | Documento o comando |
 |---|---|

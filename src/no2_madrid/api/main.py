@@ -1,6 +1,8 @@
 """Factory ASGI: servir resultados no inicia el scheduler ni reentrena modelos."""
 
 from contextlib import asynccontextmanager
+import asyncio
+from contextlib import suppress
 import logging
 
 from fastapi import FastAPI
@@ -33,8 +35,19 @@ def create_app(settings: Settings | None = None):
         logger.setLevel(settings.log_level)
         logger.propagate = False
         logger.info("api_started environment=%s authentication=%s", settings.environment, settings.api_key is not None)
-        yield
-        logger.info("api_stopped")
+        task = None
+        if settings.update_channel is not None:
+            from no2_madrid.delivery.channel import SnapshotChannel, follow_channel
+            channel = SnapshotChannel(settings.processed_dir, settings.update_channel)
+            task = asyncio.create_task(follow_channel(app, channel))
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+            logger.info("api_stopped")
 
     app = FastAPI(title="Madrid Air API", description="Consulta de predicciones reales de NO₂ para el instante situado a 24 horas.",
                   version="1.0.0", lifespan=lifespan,

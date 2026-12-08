@@ -32,6 +32,8 @@ class DashboardService:
         warnings = []
         if self.settings.deployment_mode == "snapshot":
             warnings.append("Demo con instantánea real: las fechas son las de los datos archivados. Este servicio no ejecuta la ingesta automática")
+        elif self.settings.deployment_mode == "scheduled":
+            warnings.append("Actualización horaria mediante GitHub Actions; el panel recoge los resultados cada 5 minutos. Puede haber retrasos de publicación")
         forecast, observation = None, None
         try:
             forecast = self.forecasts.get_latest_forecast()

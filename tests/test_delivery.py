@@ -11,6 +11,7 @@ import pandas as pd
 from no2_madrid.delivery.bundle import export_bundle, import_bundle
 from no2_madrid.modeling.ledger import record_forecast
 from no2_madrid.processing.incremental import replace_hours, read_store
+from no2_madrid.processing.incremental import atomic_json
 from no2_madrid.processing.schemas import INTEGRATED_COLUMNS
 import test_api
 
@@ -61,6 +62,29 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"vacío"):
             import_bundle(self.archive,target)
         self.assertEqual((target/"keep.txt").read_text(),"keep")
+
+    def test_cloud_checkpoint_preserves_file_hashes_and_rebases_index_paths(self):
+        raw = self.source.parent/"raw/realtime/air_quality/current.csv"
+        raw.parent.mkdir(parents=True)
+        raw.write_text("source bytes")
+        index = self.source/"incremental/indexes/fixture.parquet"
+        index.parent.mkdir(parents=True)
+        index.write_bytes(b"transported-index")
+        atomic_json(self.source/"incremental/state.json", {"files": {str(raw.resolve()): {
+            "size": raw.stat().st_size, "mtime_ns": raw.stat().st_mtime_ns,
+            "sha256": "known-input-digest", "index": str(index.resolve()), "source": "air_quality"}}})
+        export_bundle(self.source, self.archive, days=8)
+        with ZipFile(self.archive) as archive:
+            state = json.loads(archive.read("incremental/state.json"))
+            self.assertIn("@raw/realtime/air_quality/current.csv", state["files"])
+            self.assertNotIn(str(self.root), json.dumps(state))
+        target = self.root/"other-machine/processed"
+        import_bundle(self.archive, target)
+        state = json.loads((target/"incremental/state.json").read_text())
+        entry = state["files"][str((target.parent/"raw/realtime/air_quality/current.csv").resolve())]
+        self.assertEqual(entry["sha256"], "known-input-digest")
+        self.assertNotIn("mtime_ns", entry)
+        self.assertEqual(Path(entry["index"]).read_bytes(), b"transported-index")
 
     def test_path_traversal_is_rejected(self):
         with ZipFile(self.archive,"w") as archive:

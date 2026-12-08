@@ -1,0 +1,49 @@
+{
+  "checked_at": "2026-12-08T14:23:23.734163+00:00",
+  "scope": "Local isolated real-source cycle and portable checkpoint replay; no cloud publication or deployment",
+  "tests": {
+    "started_at": "2026-12-08T14:20:54.498102+00:00",
+    "finished_at": "2026-12-08T14:21:15.812628+00:00",
+    "duration_seconds": 21.315,
+    "python": "3.13.15",
+    "platform": "Windows",
+    "commit": "044762486a10577a4f2025d7aced8460811c11cf",
+    "working_tree_dirty": true,
+    "tests_run": 140,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "failed_tests": [],
+    "scope": "Datos sintéticos de tests; sin claves, llamadas de Gemini ni reevaluación del test real de 2026"
+  },
+  "real_cycle": {
+    "status": "issued",
+    "changed_periods": {
+      "air_quality": 72,
+      "weather": 121,
+      "traffic": 1,
+      "calendar": 0
+    },
+    "integrated_hours": 112,
+    "forecast_id": "86b28226d3a5332667dd7f3772245b15af1d362997821822f3d1bf65df8cdfbd",
+    "origin_timestamp": "2026-12-08T14:00:00.000000+00:00",
+    "target_timestamp": "2026-12-09T14:00:00.000000+00:00",
+    "prediction": 38.71891784667969,
+    "model_sha256": "127264937db10bc7230c293b130966c74424083ece153f920027fc644d9356f1"
+  },
+  "portable_checkpoint_replay": {
+    "changed_periods": {
+      "air_quality": 0,
+      "weather": 0,
+      "traffic": 0,
+      "calendar": 0
+    },
+    "integrated_hours": 0,
+    "same_integrated_data": true
+  },
+  "automatic_publication": false,
+  "scheduled_workflow": false,
+  "remote_channel_enabled": false,
+  "docker_rebuild": "not_run_daemon_unavailable"
+}

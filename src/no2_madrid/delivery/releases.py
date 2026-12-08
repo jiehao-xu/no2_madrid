@@ -20,7 +20,12 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def load_manifest(path):
-    manifest = json.loads(Path(path).read_text(encoding="utf-8"))
+    return validate_manifest(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+def validate_manifest(manifest):
+    if not isinstance(manifest, dict):
+        raise ValueError("El manifiesto debe ser un objeto JSON")
     if (manifest.get("version") != 1 or manifest.get("provider") != "github_release"
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", manifest.get("repository", ""))
             or not re.fullmatch(r"[A-Za-z0-9_.-]+", manifest.get("tag", ""))
@@ -102,7 +107,7 @@ def bootstrap_release(processed_dir, manifest_path, token=None):
     from no2_madrid.delivery.serve import bootstrap_snapshot
     with tempfile.TemporaryDirectory(prefix="no2-release-") as temporary:
         archive = Path(temporary) / "snapshot.zip"
-        download_asset(manifest, archive, token=token or os.environ.get("GITHUB_ARTIFACT_TOKEN"))
+        download_asset(manifest, archive, token=token if token is not None else os.environ.get("GITHUB_ARTIFACT_TOKEN"))
         archive.with_suffix(".zip.sha256").write_text(manifest["sha256"], encoding="ascii")
         return bootstrap_snapshot(target, archive)
 
