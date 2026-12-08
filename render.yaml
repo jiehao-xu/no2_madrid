@@ -18,8 +18,8 @@ services:
       # El dominio asignado se añade desde RENDER_EXTERNAL_HOSTNAME.
       - key: NO2_API_PROCESSED_DIR
         value: /app/data/processed
-      - key: NO2_API_BOOTSTRAP_BUNDLE
-        value: /app/artifacts/render/demo_bundle.zip
+      - key: NO2_API_ARTIFACT_MANIFEST
+        value: /app/deployment/artifact.json
       - key: NO2_API_DEPLOYMENT_MODE
         value: snapshot
       - key: AI_PROVIDER

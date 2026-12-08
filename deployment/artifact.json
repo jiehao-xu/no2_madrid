@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "provider": "github_release",
+  "repository": "jiehao-xu/no2_madrid",
+  "tag": "demo-v1.0.0",
+  "asset_id": 850475595,
+  "asset_name": "demo_bundle.zip",
+  "size_bytes": 345618,
+  "sha256": "08741d95c4cfb55aacb176f24054b40c7750a806eb6e9c9cd2e305953c2e7dbb",
+  "model_sha256": "127264937db10bc7230c293b130966c74424083ece153f920027fc644d9356f1",
+  "start_timestamp": "2026-11-09T09:00:00+00:00",
+  "end_timestamp": "2026-12-07T08:00:00+00:00"
+}

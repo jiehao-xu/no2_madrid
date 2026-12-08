@@ -29,3 +29,7 @@ data/processed/
 *.log
 
 reports/
+
+# Binarios publicados en GitHub Releases; sólo metadatos/checksums en Git.
+artifacts/**/*.joblib
+artifacts/**/*.zip

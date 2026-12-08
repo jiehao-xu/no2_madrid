@@ -46,22 +46,24 @@ Para probar los cambios de una entrega, éstos deben estar publicados en la rama
 clonada. La configuración actual exige Python 3.13 o superior; los ejemplos se
 han validado con Python 3.13.
 
-### Probar la demo real sin descargar ni entrenar
+### Probar la demo real sin reconstruir datos ni entrenar
 
 En un clon con `data/processed` vacío:
 
 ```bash
-uv run --no-sync python -m no2_madrid.delivery.bundle import \
-  --input artifacts/render/demo_bundle.zip
-uv run --no-sync python -m uvicorn no2_madrid.api.main:app \
-  --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+uv run --no-sync python -m no2_madrid.delivery.releases
+NO2_API_DEPLOYMENT_MODE=snapshot uv run --no-sync python -m uvicorn \
+  no2_madrid.api.main:app --host 127.0.0.1 --port 8000 \
+  --no-access-log --no-proxy-headers
 ```
 
 Abrir **http://127.0.0.1:8000/**. El dashboard consulta predicciones y observaciones
-reales archivadas. Esta consulta no descarga las fuentes, no reentrena el modelo
+reales archivadas. El primer comando descarga el paquete de GitHub Releases y
+verifica su tamaño y SHA256 antes de restaurarlo. Esta consulta no descarga las fuentes, no reentrena el modelo
 ni llama a Gemini automáticamente. La instantánea conserva sus fechas originales;
 el panel puede indicar que está desactualizada. Su periodo y las firmas SHA256
-están en `artifacts/render/manifest.json`.
+están en `deployment/artifact.json` y `artifacts/render/manifest.json`.
+El repositorio y la release son públicos: no hace falta token para descargar.
 
 El importador no sobrescribe un directorio con datos existentes. Si ya tienes
 una pipeline preparada, inicia directamente Uvicorn y conserva sus archivos.
@@ -151,10 +153,12 @@ en los ejemplos de cada etapa.
 
 Dashboard: **http://127.0.0.1:8000/**. API interactiva: `/docs` si está habilitada.
 Para desplegar en Render: [configuración y pasos](docs/RENDER.md). El repositorio
-incluye `render.yaml`, el modelo congelado y una instantánea real versionada en
-`artifacts/`; el servicio restaura esos datos al arrancar y los identifica como demo.
-En un clon limpio, `data/processed` está vacío: importar la instantánea real de
-`artifacts/render/` o reconstruir la pipeline según [reproducibilidad](docs/REPRODUCIBILIDAD.md).
+incluye `render.yaml` y un manifiesto que fija la versión, asset y SHA256 de una
+instantánea real publicada en GitHub Releases. El servicio descarga y restaura
+esos datos al arrancar y los identifica como demo. El ZIP y el modelo `.joblib`
+quedan fuera de Git y de la imagen Docker; no se entrena durante el despliegue.
+En un clon limpio, descargar la release con el comando anterior o reconstruir
+la pipeline según [reproducibilidad](docs/REPRODUCIBILIDAD.md).
 La URL indicada es local; no se declara un despliegue público que no se ha realizado.
 
 | Entregable | Documento o comando |
@@ -932,7 +936,7 @@ incluye sólo el servicio API: el planificador debe ejecutarse por separado y
 actualizar ese directorio. Aunque las consultas usan `mode=ro`, SQLite puede
 necesitar crear archivos auxiliares WAL/SHM; el montaje permite esa escritura.
 En Linux, `NO2_API_UID`/`NO2_API_GID` deben coincidir con un usuario con permisos
-en el directorio compartido. La imagen incluye la instantánea de demo para Render;
+en el directorio compartido. La imagen incluye el manifiesto para descargar la demo de Releases;
 Compose utiliza por defecto los datos del volumen local, sin restaurarla. El despliegue
 requiere Docker Engine activo; crear los archivos de despliegue no publica un
 servicio externo ni configura el arranque automático del planificador.

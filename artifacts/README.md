@@ -1,32 +1,38 @@
 # Artefactos de despliegue
 
-Estos archivos se incluyen deliberadamente en Git para que Render no dependa de
-`data/processed/` ni de archivos de un ordenador concreto:
+Git conserva metadatos y checksums. Los binarios `.joblib` y `.zip` se generan
+localmente y se publican en **GitHub Releases**; se excluyen por `.gitignore`.
+El cambio no elimina las copias presentes en commits antiguos.
 
-- `models/final_24h.joblib`: pipeline final congelado de XGBoost, 61 predictores,
-  horizonte 24 h; se acompaña de metadatos y SHA256.
-- `render/demo_bundle.zip`: instantánea **real** de 28 días, calendario, el mismo
-  modelo, pronósticos archivados, explicaciones disponibles y estado incremental.
-- `render/demo_bundle.zip.sha256`: integridad del paquete que se verifica al arrancar.
-- `render/manifest.json`: fechas, esquema y checksums de los archivos empaquetados.
+- `models/metadata.json`: modelo XGBoost congelado, 61 predictores, horizonte 24 h.
+- `render/manifest.json`: contenido, fechas y firmas de la instantánea de 28 días.
+- `render/demo_bundle.zip.sha256`: firma del paquete local.
+- [`deployment/artifact.json`](../deployment/artifact.json): versión fija, asset,
+  tamaño y SHA256 del paquete que descarga el servicio.
 
-Los datos originales proceden del Ayuntamiento de Madrid, Portal de Datos
-Abiertos; ver [fuentes y reproducibilidad](../docs/REPRODUCIBILIDAD.md).
-Las fechas originales se conservan: no es una simulación ni una ingesta continua.
-No se incluyen `.env`, claves de Google ni los ZIP brutos del histórico.
+El ZIP contiene modelo, calendario, observaciones, predicciones archivadas,
+explicaciones y estado incremental. Conserva las fechas originales y no contiene
+`.env`, claves ni archivos brutos del histórico. No se reentrena al desplegar.
 
-El modelo directo y el modelo dentro del paquete son idénticos. Los tests
-comprueban esa igualdad; la copia directa facilita identificar y versionar el
-artefacto, mientras que el ZIP permite restaurar el entorno de demo completo.
-
-Actualizar desde la pipeline local preparada:
+Preparar una actualización desde la pipeline local y publicar **un tag nuevo**:
 
 ```bash
-./.venv/Scripts/python.exe -m no2_madrid.orchestration.realtime
-./.venv/Scripts/python.exe scripts/prepare_render.py
+uv run --no-sync python -m no2_madrid.orchestration.realtime
+uv run --no-sync python scripts/prepare_render.py
+uv run --no-sync python scripts/publish_artifacts.py --tag demo-v1.0.1
 ```
 
-Revisar el diff del manifiesto y metadatos antes de subir. Este comando **no
-reentrena el modelo** ni usa el test real de 2026 para seleccionarlo. Para actualizar
-la demo de Render, publicar los artefactos nuevos y volver a desplegar. En un
-destino con datos persistentes ya existentes no se sobrescribe su contenido.
+El publicador usa `GH_TOKEN`/`GITHUB_TOKEN` con Contents:write o la sesión de Git.
+Publica como borrador, verifica una descarga completa y después publica la release
+y actualiza `deployment/artifact.json`. No reemplaza assets de una release
+publicada. Revisar y subir el diff de metadatos/manifiesto, nunca los binarios.
+Si la publicación falla no cambia la referencia de despliegue.
+
+Descargar/restaurar en otro equipo:
+
+```bash
+uv run --no-sync python -m no2_madrid.delivery.releases
+```
+
+Sólo restaura un destino vacío. Ver [Render](../docs/RENDER.md) y
+[reproducibilidad](../docs/REPRODUCIBILIDAD.md).

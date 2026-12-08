@@ -49,7 +49,11 @@ def main():
     if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
         os.environ.setdefault("NO2_API_ENVIRONMENT", "production")
     bundle = os.environ.get("NO2_API_BOOTSTRAP_BUNDLE")
-    if bundle:
+    release_manifest = os.environ.get("NO2_API_ARTIFACT_MANIFEST")
+    if bundle and release_manifest:
+        LOGGER.error("Configurar sólo NO2_API_ARTIFACT_MANIFEST o NO2_API_BOOTSTRAP_BUNDLE")
+        return 2
+    if bundle or release_manifest:
         os.environ.setdefault("NO2_API_DEPLOYMENT_MODE", "snapshot")
     command = server_command(os.environ)
     from no2_madrid.api.config import Settings
@@ -60,8 +64,16 @@ def main():
         messages = [item["msg"] for item in error.errors(include_input=False, include_context=False)]
         LOGGER.error("Configuración inválida: %s", "; ".join(messages))
         return 2  # No imprimir el ValidationError: podría incluir variables privadas.
-    if bundle:
-        bootstrap_snapshot(settings.processed_dir, bundle)
+    try:
+        if release_manifest:
+            from no2_madrid.delivery.releases import bootstrap_release
+            bootstrap_release(settings.processed_dir, release_manifest)
+        elif bundle:
+            bootstrap_snapshot(settings.processed_dir, bundle)
+    except (ValueError, OSError) as error:
+        # Errores sanitizados del descargador; no imprimir URLs firmadas ni tokens.
+        LOGGER.error("No se pudo restaurar la instantánea: %s", error)
+        return 2
     # Reemplazar el proceso: Uvicorn recibe SIGTERM directamente en despliegues/reinicios.
     os.execv(sys.executable, command)
 

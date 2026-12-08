@@ -18,7 +18,8 @@ los datos completos, claves de Google ni acceso al test real de 2026.
 ## 2. Datos y modelo para la demo real
 
 `data/raw/`, `data/processed/` y `.env` se excluyen deliberadamente de Git.
-El modelo final y una instantánea de demo sí están disponibles en `artifacts/`.
+El modelo final y una instantánea de demo están disponibles en GitHub Releases;
+`deployment/artifact.json` fija el asset y SHA256, y `artifacts/` guarda metadatos.
 Para usarlos localmente hay que importar el paquete a un directorio procesado
 vacío; Render puede hacerlo automáticamente. Hay dos caminos explícitos.
 
@@ -35,16 +36,17 @@ reciente de 28 días, calendario, modelo congelado, pronósticos archivados,
 explicaciones disponibles y estado incremental portable. Se conservan las fechas
 originales. No incluye `.env`, claves, informes de navegador ni archivos brutos.
 
-El paquete generado en `reports/` puede adjuntarse, con su checksum, a una release
-o al canal de entrega del curso. Para Render se incluye una copia versionable en
-`artifacts/render/`; se actualiza con `python scripts/prepare_render.py`.
+El paquete generado en `reports/` puede adjuntarse, con su checksum, al canal de
+entrega. Para Render, preparar `artifacts/render/demo_bundle.zip` localmente con
+`python scripts/prepare_render.py` y publicar con
+`python scripts/publish_artifacts.py --tag demo-v1.0.1` (usar un tag nuevo).
+El publicador verifica la descarga antes de actualizar la referencia en Git.
 
 En un clon con `data/processed` vacío:
 
 ```powershell
-# Comparar con el SHA256 recibido por un canal de confianza.
-Get-FileHash artifacts/render/demo_bundle.zip -Algorithm SHA256
-uv run --no-sync python -m no2_madrid.delivery.bundle import --input artifacts/render/demo_bundle.zip
+# Descarga pública, con tamaño y SHA256 fijados y verificados antes de restaurar.
+uv run --no-sync python -m no2_madrid.delivery.releases
 ```
 
 El importador rechaza rutas fuera del destino, miembros duplicados, exceso de
@@ -132,15 +134,19 @@ uv run --no-sync python scripts/smoke_api.py --expect-data
 
 La API abre el registro en lectura; el volumen permite los archivos auxiliares
 WAL/SHM de SQLite. En Linux, UID/GID del contenedor deben tener permisos sobre
-el directorio compartido. La imagen incluye la instantánea de demo, pero nunca
-las claves ni el histórico completo. Ver [Render](RENDER.md) para restaurarla al
-arrancar mediante `NO2_API_BOOTSTRAP_BUNDLE`.
+el directorio compartido. La imagen incluye sólo el manifiesto de despliegue,
+nunca claves, el modelo ni el histórico completo. Ver [Render](RENDER.md) para
+descargar/restaurar al arrancar mediante `NO2_API_ARTIFACT_MANIFEST`.
+`NO2_API_BOOTSTRAP_BUNDLE` sigue disponible para importar un paquete local offline
+montado junto a su `.sha256`; no debe combinarse con el manifiesto remoto.
 
 ## 5. CI y evidencias
 
 El workflow [ci.yml](../.github/workflows/ci.yml) ejecuta tests en Linux y Windows,
 construye el wheel y la imagen, y comprueba por HTTP el contenedor tanto vacío
-como con la instantánea real incluida para Render, sin claves de Google.
+como con la instantánea real descargada de la release fijada, sin claves de Google.
+Las pruebas unitarias usan fixtures y simulan la red; la prueba del contenedor
+requiere acceso a GitHub y usa el token efímero de Actions con Contents:read.
 Guarda artefactos de resultados durante 30 días.
 Se activa con push, pull request o `workflow_dispatch` una vez publicado.
 

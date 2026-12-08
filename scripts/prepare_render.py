@@ -1,4 +1,4 @@
-"""Actualizar artefactos versionables de Render con una instantánea real local."""
+"""Preparar artefactos locales para publicar en Releases; no reentrena el modelo."""
 
 import argparse
 import json
@@ -23,8 +23,6 @@ def main():
     model_path = root / "artifacts/models/final_24h.joblib"
     model_path.parent.mkdir(parents=True, exist_ok=True)
     model_path.write_bytes(model_bytes)
-    model_path.with_suffix(".joblib.sha256").write_text(
-        f"{result['manifest']['model_sha256']}  {model_path.name}\n", encoding="ascii")
     bundle = joblib.load(model_path)  # Sólo el modelo local de confianza, no descargas externas.
     metadata = {"model_sha256": result["manifest"]["model_sha256"], "model_name": bundle["metadata"]["model_name"],
                 "horizon_hours": bundle["metadata"]["horizon_hours"],

@@ -74,14 +74,17 @@ jobs:
         run: python scripts/smoke_api.py --output reports/ci/container-http.json
       - name: Verificar importación Linux de XGBoost
         run: docker exec no2-ci-api python -c "import xgboost; print(xgboost.__version__)"
-      - name: Probar arranque de Render con el paquete incluido
+      - name: Probar arranque de Render descargando la release fijada
+        env:
+          GITHUB_ARTIFACT_TOKEN: ${{ github.token }}
         run: >-
           docker run --detach --rm --name no2-ci-render
           -p 127.0.0.1:10000:10000
           -e PORT=10000 -e RENDER_EXTERNAL_HOSTNAME=no2-ci.onrender.com
           -e NO2_API_ENVIRONMENT=production -e NO2_API_API_KEY
           -e NO2_API_DOCS_ENABLED=false
-          -e NO2_API_BOOTSTRAP_BUNDLE=/app/artifacts/render/demo_bundle.zip
+          -e GITHUB_ARTIFACT_TOKEN
+          -e NO2_API_ARTIFACT_MANIFEST=/app/deployment/artifact.json
           no2-madrid:ci
       - name: Dashboard con datos reales de la instantánea
         run: >-

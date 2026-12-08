@@ -9,12 +9,13 @@ arquitectura adicional si se quieren actualizaciones automáticas en la nube.
 ## Archivos que deben estar en GitHub
 
 - `render.yaml`, `Dockerfile` y código actualizado.
-- `artifacts/models/`: modelo congelado, metadatos y checksum.
-- `artifacts/render/`: paquete de datos/modelo, checksum y manifiesto.
+- `deployment/artifact.json`: versión fija, ID del asset, tamaño y SHA256.
+- `artifacts/`: metadatos y checksums, sin binarios.
 
-No hace falta subir `data/processed/`, `data/raw/` ni `.env`. El modelo es pequeño
-y se versiona en Git sin requerir Git LFS. Los artefactos se regeneran con
-`python scripts/prepare_render.py` tras actualizar la pipeline local.
+No subir `data/processed/`, `data/raw/`, `.env`, `.joblib` ni el ZIP. El modelo y
+los datos están en [la release demo-v1.0.0](https://github.com/jiehao-xu/no2_madrid/releases/tag/demo-v1.0.0).
+La imagen sólo lleva el manifiesto; descarga el paquete al arrancar y comprueba
+su integridad antes de extraerlo. No utiliza una referencia variable como `latest`.
 
 ## Opción 1: Blueprint
 
@@ -61,7 +62,7 @@ Variables del formulario:
 | `NO2_API_DOCS_ENABLED` | `false` |
 | `NO2_API_ALLOWED_HOSTS` | `["localhost","127.0.0.1"]` |
 | `NO2_API_PROCESSED_DIR` | `/app/data/processed` |
-| `NO2_API_BOOTSTRAP_BUNDLE` | `/app/artifacts/render/demo_bundle.zip` |
+| `NO2_API_ARTIFACT_MANIFEST` | `/app/deployment/artifact.json` |
 | `NO2_API_DEPLOYMENT_MODE` | `snapshot` |
 | `AI_PROVIDER` | `google` |
 | `GOOGLE_MODEL` | `gemini-3.1-flash-lite`, o el modelo configurado por el autor |
@@ -73,19 +74,39 @@ No añadir un `PORT` fijo: el arranque utiliza el que suministra Render. El domi
 de Render se acepta automáticamente sin incluir un hostname ficticio en el JSON.
 Las claves de acceso a la API y de Google son distintas.
 
+**Migrar un servicio existente:** eliminar `NO2_API_BOOTSTRAP_BUNDLE` de
+Environment y añadir `NO2_API_ARTIFACT_MANIFEST` con el valor anterior antes
+del siguiente despliegue. Ambas variables a la vez producen un error explícito.
+El repositorio es público: no hace falta `GITHUB_ARTIFACT_TOKEN`.
+Si vuelve a ser privado, añadir ese secreto con un token limitado a este
+repositorio y permiso **Contents: read**. La autorización del clon de Render
+no sirve automáticamente para descargar assets en tiempo de ejecución.
+
 ## Datos y reinicios
 
-Render recibe el paquete porque está en Git y se copia a la imagen. Al arrancar:
+Al arrancar con el directorio de datos vacío:
 
-1. Se comprueba el SHA256 del ZIP y el manifiesto de sus archivos.
+1. Se descarga el asset fijado y se comprueba su tamaño, SHA256 y manifiesto interno.
 2. Se importa a `/app/data/processed` si el directorio está vacío.
-3. Si ya hay datos, se conservan; no se sobrescribe una pipeline existente.
+3. Si ya hay datos, se omite la descarga y se conservan; no se sobrescribe una pipeline existente.
 4. La API lee los pronósticos y Parquet restaurados.
 
 En un servicio con almacenamiento efímero, la instantánea se restaura otra vez
 tras perderse los archivos. No se conserva el historial creado después del arranque.
 Actualizar el panel sólo vuelve a consultar el backend. Para renovar la instantánea
-hay que regenerar los artefactos, subirlos y volver a desplegar.
+hay que preparar y publicar una versión nueva, subir su manifiesto y volver a desplegar:
+
+```bash
+uv run --no-sync python scripts/prepare_render.py
+uv run --no-sync python scripts/publish_artifacts.py --tag demo-v1.0.1
+```
+
+El comando publica usando la sesión de Git o `GH_TOKEN` con Contents:write.
+No reutilizar un tag ya publicado para contenido diferente. El manifiesto sólo
+cambia tras verificar la descarga. Para volver a una versión anterior, restaurar
+su `deployment/artifact.json` y desplegar en un directorio vacío.
+No se ejecuta entrenamiento en el arranque. Un error de descarga/checksum
+detiene el arranque; no se inventan predicciones ni se ignora la integridad.
 
 `/health` devuelve 200 cuando la API está viva; `/health/ready` puede devolver
 503 si las fechas de la instantánea son antiguas. No se alteran las fechas ni
@@ -116,6 +137,13 @@ de producción suministrada; el dashboard sigue disponible en `/`.
 
 ## Referencias de configuración
 
+La migración a Releases se validó el 8-12-2026 en
+[evidence/releases_validation.json](evidence/releases_validation.json): 127 tests
+correctos, descarga pública sin token y arranque real con autenticación y smoke
+HTTP de API/dashboard. No se repitió la construcción Docker porque el daemon
+no estaba disponible; el workflow actualizado la comprueba al subir los cambios.
+Esta evidencia no acredita un despliegue remoto en Render.
+
 La validación local del 7-12-2026 se conserva en
 [evidence/render_validation.json](evidence/render_validation.json): 118 pruebas
 automatizadas y arranque real en Docker con puerto 10000, límite de 512 MB y
@@ -123,9 +151,11 @@ automatizadas y arranque real en Docker con puerto 10000, límite de 512 MB y
 hostname y coincidencia de resultados del dashboard y backend. El consumo
 observado tras las consultas fue aproximadamente 111 MiB; no es una garantía
 del máximo de memoria bajo cualquier carga. Esta prueba no se presenta como
-un despliegue ya realizado en la cuenta de Render.
+un despliegue ya realizado en la cuenta de Render. Corresponde a la versión
+anterior, que copiaba el paquete dentro de la imagen.
 
 - Render: [puerto del servicio web](https://render.com/docs/web-services#port-binding).
 - Render: [referencia de Blueprint](https://render.com/docs/blueprint-spec).
 - Render: [variables automáticas](https://render.com/docs/environment-variables).
 - Render: [limitaciones del plan gratuito](https://render.com/docs/free).
+- GitHub: [descarga de assets y permiso Contents:read](https://docs.github.com/en/rest/releases/assets).

@@ -1,0 +1,66 @@
+{
+  "checked_at": "2026-12-08T13:44:48.109087+00:00",
+  "platform": "Windows",
+  "tests": {
+    "started_at": "2026-12-08T13:43:58.139774+00:00",
+    "finished_at": "2026-12-08T13:44:19.215505+00:00",
+    "duration_seconds": 21.076,
+    "python": "3.13.15",
+    "platform": "Windows",
+    "commit": "8bcb535cd906b8e73db80dba33a9aa023a1764d1",
+    "working_tree_dirty": true,
+    "tests_run": 127,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "failed_tests": [],
+    "scope": "Datos sintéticos de tests; sin claves, llamadas de Gemini ni reevaluación del test real de 2026"
+  },
+  "public_download_without_token": true,
+  "startup": "python -m no2_madrid.delivery.serve",
+  "production_authentication": true,
+  "http_smoke": {
+    "checked_at": "2026-12-08T13:44:48.089064+00:00",
+    "base_url": "http://127.0.0.1:50718",
+    "passed": true,
+    "expected_data": true,
+    "archived_snapshot_allowed": true,
+    "dashboard_matches_backend": true,
+    "checks": [
+      {
+        "path": "/health",
+        "status": 200,
+        "request_id": "93aa8763315e422384ee1ba2196456f1"
+      },
+      {
+        "path": "/dashboard",
+        "status": 200,
+        "request_id": "3b7f5917802c4289926490a66ba145cb"
+      },
+      {
+        "path": "/assets/dashboard.js",
+        "status": 200,
+        "request_id": "16b4393112794edbb7e7d9b0ab342ce3"
+      },
+      {
+        "path": "/dashboard/data",
+        "status": 200,
+        "request_id": "39a89164b99d4e0db3632378166e3517"
+      },
+      {
+        "path": "/health/ready",
+        "status": 503,
+        "request_id": "b395aa04bd364150ba6cb0c7c60a9e7e"
+      },
+      {
+        "path": "/forecast",
+        "status": 200
+      }
+    ],
+    "gemini_called": false,
+    "note": "Prueba HTTP real; no sustituye la comprobación visual en navegador"
+  },
+  "docker_rebuild": "not_run_daemon_unavailable",
+  "render_deployment": "not_performed"
+}

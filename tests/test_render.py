@@ -1,18 +1,17 @@
 """Arranque portable, configuración de Render e integridad de sus artefactos."""
 
-import hashlib
-import json
 from pathlib import Path
 import tempfile
 import unittest
 import os
 from unittest.mock import patch
-from zipfile import ZipFile
 
 from pydantic import ValidationError
 
 from no2_madrid.api.config import Settings
 from no2_madrid.delivery.serve import bootstrap_snapshot, server_command, main
+import test_delivery
+from no2_madrid.delivery.bundle import export_bundle
 
 
 class RenderStartupTests(unittest.TestCase):
@@ -49,6 +48,23 @@ class RenderStartupTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             Settings(_env_file=None, render_external_hostname="https://bad.example/path")
 
+    def test_conflicting_bootstrap_settings_fail_before_server_start(self):
+        with patch.dict(os.environ, {"NO2_API_ARTIFACT_MANIFEST": "manifest.json",
+                                     "NO2_API_BOOTSTRAP_BUNDLE": "local.zip"}), \
+             patch("no2_madrid.delivery.serve.os.execv") as execute, \
+             self.assertLogs("no2_madrid.delivery.serve", level="ERROR"):
+            self.assertEqual(main(), 2)
+        execute.assert_not_called()
+
+    def test_release_failure_prevents_starting_an_empty_api(self):
+        with patch.dict(os.environ, {"NO2_API_ENVIRONMENT": "test", "NO2_API_ARTIFACT_MANIFEST": "manifest.json",
+                                     "NO2_API_BOOTSTRAP_BUNDLE": ""}), \
+             patch("no2_madrid.delivery.releases.bootstrap_release", side_effect=ValueError("checksum inválido")), \
+             patch("no2_madrid.delivery.serve.os.execv") as execute, \
+             self.assertLogs("no2_madrid.delivery.serve", level="ERROR"):
+            self.assertEqual(main(), 2)
+        execute.assert_not_called()
+
     def test_existing_processed_data_is_never_replaced(self):
         with tempfile.TemporaryDirectory() as temporary:
             target = Path(temporary)/"processed"
@@ -68,29 +84,25 @@ class RenderStartupTests(unittest.TestCase):
                 bootstrap_snapshot(target, archive)
             self.assertFalse(target.exists())
 
-    def test_committed_snapshot_and_model_have_matching_checksums(self):
+    def test_pinned_release_manifest_is_valid(self):
+        from no2_madrid.delivery.releases import load_manifest
         root = Path(__file__).resolve().parents[1]
-        archive = root/"artifacts/render/demo_bundle.zip"
-        expected = archive.with_suffix(".zip.sha256").read_text().split()[0]
-        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), expected)
-        with ZipFile(archive) as zip_file:
-            manifest = json.loads(zip_file.read("manifest.json"))
-            for name, checksum in manifest["files"].items():
-                self.assertEqual(hashlib.sha256(zip_file.read(name)).hexdigest(), checksum)
-                self.assertFalse(name.startswith(".env"))
-            self.assertEqual(zip_file.read("models/final_24h.joblib"), (root/"artifacts/models/final_24h.joblib").read_bytes())
-            self.assertEqual(manifest["kind"], "real_operational_snapshot")
-            self.assertEqual(manifest["columns"], 30)
+        manifest = load_manifest(root/"deployment/artifact.json")
+        self.assertEqual(manifest["repository"], "jiehao-xu/no2_madrid")
+        self.assertRegex(manifest["model_sha256"], r"^[0-9a-f]{64}$")
 
-    def test_fresh_directory_bootstraps_real_archived_predictions(self):
-        root = Path(__file__).resolve().parents[1]
+    def test_fresh_directory_bootstraps_fixture_without_external_binaries(self):
+        fixture = test_delivery.DeliveryTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        export_bundle(fixture.source, fixture.archive, days=8)
         with tempfile.TemporaryDirectory() as temporary:
             target = Path(temporary)/"processed"
-            result = bootstrap_snapshot(target, root/"artifacts/render/demo_bundle.zip")
+            result = bootstrap_snapshot(target, fixture.archive)
             self.assertEqual(result["status"], "restored")
             self.assertTrue((target/"predictions/forecasts.sqlite").is_file())
             self.assertTrue(any((target/"integrated/operational").glob("*.parquet")))
-            self.assertEqual(bootstrap_snapshot(target, root/"artifacts/render/demo_bundle.zip")["status"], "existing_data")
+            self.assertEqual(bootstrap_snapshot(target, fixture.archive)["status"], "existing_data")
 
 
 if __name__ == "__main__":

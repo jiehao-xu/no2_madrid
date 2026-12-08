@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --group analysis --group dev
 COPY tests/ ./tests/
-COPY artifacts/ ./artifacts/
+COPY deployment/ ./deployment/
 COPY scripts/run_checks.py ./scripts/run_checks.py
 CMD ["uv", "run", "--no-sync", "python", "-W", "error", "scripts/run_checks.py"]
 
@@ -24,7 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && groupadd --gid 1000 app && useradd --uid 1000 --gid app --no-create-home app
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
-COPY artifacts/render/ /app/artifacts/render/
+COPY deployment/ /app/deployment/
 RUN mkdir -p /app/data && chown app:app /app/data
 USER app
 EXPOSE 8000
