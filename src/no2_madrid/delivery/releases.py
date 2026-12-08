@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import tempfile
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
@@ -25,6 +25,7 @@ def load_manifest(path):
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", manifest.get("repository", ""))
             or not re.fullmatch(r"[A-Za-z0-9_.-]+", manifest.get("tag", ""))
             or manifest["tag"].lower() == "latest"
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", manifest.get("asset_name", ""))
             or type(manifest.get("asset_id")) is not int or manifest["asset_id"] <= 0
             or type(manifest.get("size_bytes")) is not int or not 0 < manifest["size_bytes"] <= MAX_BYTES
             or not re.fullmatch(r"[0-9a-f]{64}", manifest.get("sha256", ""))):
@@ -34,7 +35,12 @@ def load_manifest(path):
 
 def download_asset(manifest, destination, token=None):
     """Verifica tamaño/SHA antes de publicar el archivo; token sólo para api.github.com."""
-    url = f"https://api.github.com/repos/{manifest['repository']}/releases/assets/{manifest['asset_id']}"
+    if token:
+        url = f"https://api.github.com/repos/{manifest['repository']}/releases/assets/{manifest['asset_id']}"
+    else:
+        # La descarga pública no consume la cuota REST por IP, compartida en hosts cloud.
+        url = (f"https://github.com/{manifest['repository']}/releases/download/"
+               f"{quote(manifest['tag'], safe='')}/{quote(manifest['asset_name'], safe='')}")
     opener = build_opener(NoRedirect())
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -59,7 +65,11 @@ def download_asset(manifest, destination, token=None):
                     if error.code in {301, 302, 303, 307, 308} and error.headers.get("Location"):
                         url = error.headers["Location"]
                         continue
-                    raise ValueError(f"GitHub HTTP {error.code}: comprobar GITHUB_ARTIFACT_TOKEN y acceso al release") from None
+                    if error.code in {403, 429} and error.headers.get("X-RateLimit-Remaining") == "0":
+                        raise ValueError("Cuota REST de GitHub agotada; usar descarga pública sin token o revisar su cuota") from None
+                    detail = ("comprobar GITHUB_ARTIFACT_TOKEN y acceso al release" if token
+                              else "comprobar que la release y el asset sean públicos y accesibles")
+                    raise ValueError(f"GitHub HTTP {error.code}: {detail}") from None
             with response, tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as stream:
                 temporary = Path(stream.name)
                 try:

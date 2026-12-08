@@ -21,17 +21,37 @@ class ReleaseTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.payload = b"verified-artifact"
         self.manifest = {"version": 1, "provider": "github_release", "repository": "owner/repo",
-                         "tag": "demo-v1", "asset_id": 123, "size_bytes": len(self.payload),
+                         "tag": "demo-v1", "asset_id": 123, "asset_name": "demo_bundle.zip", "size_bytes": len(self.payload),
                          "sha256": hashlib.sha256(self.payload).hexdigest()}
 
     def test_requires_fixed_asset_version_and_checksum(self):
         path = self.root/"manifest.json"
         for field, value in [("tag", "latest"), ("repository", "../bad"), ("asset_id", True),
-                             ("size_bytes", 300*1024*1024), ("sha256", "bad")]:
+                             ("size_bytes", 300*1024*1024), ("sha256", "bad"), ("asset_name", "../bad.zip")]:
             with self.subTest(field=field):
                 path.write_text(json.dumps({**self.manifest, field: value}))
                 with self.assertRaises(ValueError):
                     load_manifest(path)
+
+    @patch("no2_madrid.delivery.releases.build_opener")
+    def test_public_download_uses_release_url_without_rest_api_or_token(self, build):
+        build.return_value.open.side_effect = [
+            HTTPError("https://github.com/asset", 302, "redirect",
+                      {"Location": "https://release-assets.githubusercontent.com/asset"}, None),
+            BytesIO(self.payload)]
+        download_asset(self.manifest, self.root/"download.zip")
+        requests = [call.args[0] for call in build.return_value.open.call_args_list]
+        self.assertEqual(requests[0].full_url, "https://github.com/owner/repo/releases/download/demo-v1/demo_bundle.zip")
+        self.assertTrue(all("api.github.com" not in request.full_url for request in requests))
+        self.assertTrue(all(request.get_header("Authorization") is None for request in requests))
+
+    @patch("no2_madrid.delivery.releases.build_opener")
+    def test_api_rate_limit_is_reported_without_request_details(self, build):
+        build.return_value.open.side_effect = HTTPError("https://api.github.com/private", 403, "secret",
+                                                       {"X-RateLimit-Remaining": "0"}, None)
+        with self.assertRaisesRegex(ValueError, "Cuota REST") as caught:
+            download_asset(self.manifest, self.root/"download.zip", "secret")
+        self.assertNotIn("secret", str(caught.exception))
 
     @patch("no2_madrid.delivery.releases.build_opener")
     def test_redirect_never_receives_github_token(self, build):

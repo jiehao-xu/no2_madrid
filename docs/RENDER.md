@@ -78,6 +78,10 @@ Las claves de acceso a la API y de Google son distintas.
 Environment y añadir `NO2_API_ARTIFACT_MANIFEST` con el valor anterior antes
 del siguiente despliegue. Ambas variables a la vez producen un error explícito.
 El repositorio es público: no hace falta `GITHUB_ARTIFACT_TOKEN`.
+Sin token, la descarga utiliza directamente la URL pública de la release, sin
+consumir la cuota REST de GitHub por IP. Si existe un token antiguo en Render,
+eliminarlo para usar esta ruta pública. Con token se utiliza la API de assets
+para mantener soporte de repositorios privados.
 Si vuelve a ser privado, añadir ese secreto con un token limitado a este
 repositorio y permiso **Contents: read**. La autorización del clon de Render
 no sirve automáticamente para descargar assets en tiempo de ejecución.
