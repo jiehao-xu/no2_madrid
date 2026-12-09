@@ -9,4 +9,5 @@ artifacts/**
 !artifacts/models/metadata.json
 !artifacts/models/metrics.json
 __pycache__
+.pytest_cache
 *.pyc

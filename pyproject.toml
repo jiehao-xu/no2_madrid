@@ -39,4 +39,12 @@ analysis = [
 ]
 dev = [
     "httpx2>=2.18.0",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "integration: entrenamiento, persistencia y carga/inferencia de un modelo pequeño sin red",
 ]

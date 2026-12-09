@@ -42,6 +42,20 @@ cd no2_madrid
 uv sync --frozen --group analysis --group dev
 ```
 
+Alternativa con pip (Python 3.13, desde la raíz):
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip install --no-deps -e .
+```
+
+`requirements.txt` incluye dependencias de ejecución, análisis y tests, con las
+versiones y marcadores de plataforma de `uv.lock`. No se mantiene a mano:
+
+```bash
+uv export --frozen --all-groups --no-emit-project --no-hashes --output-file requirements.txt
+```
+
 Para probar los cambios de una entrega, éstos deben estar publicados en la rama
 clonada. La configuración actual exige Python 3.13 o superior; los ejemplos se
 han validado con Python 3.13.
@@ -77,9 +91,17 @@ uv run --no-sync python -W error scripts/run_checks.py
 ```
 
 El primer comando compara el pronóstico del dashboard con `/forecast`. El
-segundo ejecuta pruebas unitarias e integración con fixtures, incluidas las
+segundo ejecuta pytest con pruebas unitarias e integración, incluidas las
 respuestas simuladas de Google. No necesita claves ni evalúa de nuevo el test
-real de 2026. Los resultados se guardan en `reports/ci/`.
+real de 2026. Genera evidencia JSON y JUnit XML en `reports/ci/`.
+
+Para ejecutar pytest directamente o seleccionar la integración de entrenamiento,
+persistencia y carga/inferencia de un modelo sklearn pequeño:
+
+```bash
+uv run --no-sync python -m pytest -q
+uv run --no-sync python -m pytest -q -m integration
+```
 
 ### Actualizar datos y generar una predicción
 
@@ -410,7 +432,7 @@ Para tiempo real, el histórico de aire debe haber generado `stations.parquet`:
 ## Validación
 
 ```powershell
-.venv/Scripts/python.exe -W error -m unittest discover -s tests -v
+uv run --no-sync python -W error -m pytest -q
 .venv/Scripts/python.exe tests/check_local_data.py --skip-full-traffic
 ```
 
@@ -942,8 +964,8 @@ por sí solo que el proceso de APScheduler siga vivo.
 ### Pruebas y despliegue de la API
 
 ```powershell
-.venv/Scripts/python.exe -W error -m unittest discover -s tests -p test_api.py -v
-.venv/Scripts/python.exe -W error -m unittest discover -s tests -q
+uv run --no-sync python -W error -m pytest tests/test_api.py -q
+uv run --no-sync python -W error -m pytest -q
 ```
 
 Se incluyen pruebas de contratos, consultas reales de SQLite/Parquet, paginación,
@@ -1062,11 +1084,12 @@ y calendario; el tráfico sigue disponible en el dataset integrado.
 | Tráfico | [Histórico de puntos de medida](https://datos.madrid.es/api/3/action/package_show?id=208627-0-transporte-ptomedida-historico), agregación por sensor y posteriormente para Madrid |
 | Calendario | [Calendario laboral de Madrid](https://datos.madrid.es/api/3/action/package_show?id=300082-0-calendario_laboral), unido mediante la fecha local |
 
-Atribución: Ayuntamiento de Madrid. En el proyecto se han limpiado, validado,
-transformado y agregado las fuentes originales. Consultar las condiciones de
-reutilización de cada ficha antes de redistribuir los datos. El proyecto no
-implica respaldo o aprobación del Ayuntamiento. Las condiciones de los datos
-no establecen por sí solas la licencia del código del repositorio.
+Las fichas oficiales de las fuentes utilizadas declaran **CC BY 4.0**, comprobado
+el 9-12-2026. Atribución: Ayuntamiento de Madrid. En este proyecto se limpian,
+validan, transforman y agregan los datos; no implica respaldo del Ayuntamiento.
+Las [licencias de las fuentes y condiciones de atribución](docs/LICENCIAS_DATOS.md)
+incluyen los enlaces oficiales, las modificaciones y un texto de atribución.
+Estas condiciones no establecen la licencia del código del repositorio.
 
 Los sensores disponibles pueden cambiar: su recuento no equivale a una red
 constante ni a la cantidad total de circulación. Las intensidades conservan su

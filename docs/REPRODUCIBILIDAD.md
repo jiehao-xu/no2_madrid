@@ -14,6 +14,20 @@ uv run --no-sync python -W error scripts/run_checks.py
 
 Python 3.13 y uv 0.12.9 son las versiones usadas por la CI. Los tests no necesitan
 los datos completos, claves de Google ni acceso al test real de 2026.
+`scripts/run_checks.py` ejecuta pytest y conserva resumen JSON y resultados JUnit
+XML. También se puede usar `uv run --no-sync python -m pytest -q`, o añadir
+`-m integration` para seleccionar la prueba de entrenamiento/persistencia/inferencia.
+
+Alternativa sin uv, con las dependencias de ejecución, análisis y tests bloqueadas:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip install --no-deps -e .
+python -m pytest -q
+```
+
+`requirements.txt` se regenera desde `uv.lock` con
+`uv export --frozen --all-groups --no-emit-project --no-hashes --output-file requirements.txt`.
 
 ## 2. Datos y modelo para la demo real
 

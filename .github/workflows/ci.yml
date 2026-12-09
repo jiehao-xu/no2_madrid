@@ -38,7 +38,7 @@ jobs:
           enable-cache: true
       - name: Instalar versiones bloqueadas
         run: uv sync --frozen --group analysis --group dev
-      - name: Tests sin claves ni datos externos
+      - name: Pytest unitario e integración sin claves ni datos externos
         run: uv run --no-sync python -W error scripts/run_checks.py --output reports/ci/tests.json
       - name: Verificar paquete wheel
         run: uv build --wheel

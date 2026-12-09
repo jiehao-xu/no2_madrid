@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 from numpy.testing import assert_allclose
 
 from no2_madrid.features.engineering import prepare_features
@@ -136,6 +137,7 @@ class TrainingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "alineado"):
             train_model("ridge", X, y.iloc[::-1], Xv, yv, log_to_mlflow=False)
 
+    @pytest.mark.integration
     def test_saved_pipeline_predicts_identically_and_orders_columns(self):
         X, y, Xv, yv = training_data()
         model, predictions, _ = train_model("ridge", X, y, Xv, yv, log_to_mlflow=False)

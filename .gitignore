@@ -3,6 +3,7 @@
 
 # Python
 __pycache__/
+.pytest_cache/
 *.pyc
 
 # Credenciales y variables de entorno
