@@ -19,7 +19,7 @@ from no2_madrid.api.config import Settings
 from no2_madrid.api.exception_handlers import api_error_handler, validation_error_handler, http_error_handler, unexpected_error_handler
 from no2_madrid.api.exceptions import APIError
 from no2_madrid.api.middleware import RequestContextMiddleware
-from no2_madrid.api.routers import health, forecast, observations, pipeline, dashboard
+from no2_madrid.api.routers import health, forecast, observations, pipeline, dashboard, simulation
 from no2_madrid.api.schemas.error import ErrorResponse
 
 
@@ -88,7 +88,7 @@ def create_app(settings: Settings | None = None):
         return {"name": "Madrid Air API", "version": "1.0.0", "horizon_hours": 24,
                 "docs": "/docs" if settings.docs_enabled else None, "dashboard": "/dashboard"}
 
-    for router in [health.router, forecast.router, observations.router, pipeline.router, dashboard.router]:
+    for router in [health.router, forecast.router, observations.router, pipeline.router, dashboard.router, simulation.router]:
         app.include_router(router)
     app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static"), name="dashboard-assets")
     return app

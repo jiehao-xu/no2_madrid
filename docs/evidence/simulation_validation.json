@@ -1,0 +1,48 @@
+{
+  "scope": "Local validation only; changes not deployed to Render",
+  "tests": {
+    "started_at": "2026-12-09T21:37:52.794104+00:00",
+    "finished_at": "2026-12-09T21:38:24.825737+00:00",
+    "duration_seconds": 32.032,
+    "python": "3.13.15",
+    "platform": "Windows",
+    "commit": "dd6aab8a7f2466f065b69f401ade15471c8e7a4d",
+    "working_tree_dirty": true,
+    "runner": "pytest",
+    "pytest_exit_code": 0,
+    "tests_run": 160,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "failed_tests": [],
+    "scope": "Datos sintéticos de tests; sin claves, llamadas de Gemini ni reevaluación del test real de 2026"
+  },
+  "real_model": {
+    "checked_at": "2026-12-09T21:37:14.606787+00:00",
+    "scope": "Local API with verified real deployment bundle; no model training, no Gemini calls, no remote deployment",
+    "baseline_prediction": 29.292552947998047,
+    "simulation_prediction": 43.88166809082031,
+    "difference": 14.589115142822266,
+    "origin_timestamp": "2026-12-07T08:00:00Z",
+    "target_timestamp": "2026-12-08T08:00:00Z",
+    "reference_is_stale": true,
+    "predictor_count": 61,
+    "modified_fields": [
+      "no2_mean",
+      "temperature_mean",
+      "wind_speed_mean"
+    ],
+    "model_version": "127264937db10bc7230c293b130966c74424083ece153f920027fc644d9356f1",
+    "archived_forecast_unchanged": true,
+    "public_access": true
+  },
+  "browser": {
+    "desktop_form_submitted": true,
+    "unchanged_fields_preserve_original_precision": true,
+    "only_edited_fields_sent": true,
+    "real_model_result_visible": true,
+    "mobile_no_horizontal_overflow": true,
+    "gemini_called": false
+  }
+}

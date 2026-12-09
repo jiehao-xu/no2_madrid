@@ -1,8 +1,9 @@
 "use strict";
-let currentData = null;
+let currentData = null, simulationReference = null;
 const $ = id => document.getElementById(id);
 const nf = new Intl.NumberFormat("es-ES", {maximumFractionDigits: 1, minimumFractionDigits: 1});
 const date = value => new Intl.DateTimeFormat("es-ES", {timeZone:"Europe/Madrid", day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value));
+const scenarioDate = value => new Intl.DateTimeFormat("es-ES", {timeZone:"Europe/Madrid", year:"numeric",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value));
 function node(tag, className, text) { const el=document.createElement(tag); if(className)el.className=className; if(text!==undefined)el.textContent=text; return el; }
 function number(value) {return typeof value==="number"&&Number.isFinite(value)?nf.format(value):"—";}
 async function request(path, options={}) {
@@ -51,6 +52,35 @@ function renderHours(data){const list=$('historical-hours');list.replaceChildren
   const profile=data.historical_profile;$('history-basis').textContent=`${profile.days_with_data} días con datos dentro de los últimos 28. Comparación de medianas entre las 08:00 y las 22:00, hora de Madrid. No anticipa el aire de mañana.`;
 }
 async function refresh(){const button=$('refresh-button');button.disabled=true;try{render(await request('/dashboard/data'));}catch(error){$('warning').hidden=false;$('warning').textContent=error.message;}finally{button.disabled=false;}}
+function showSimulationReference(reference){
+  simulationReference=reference;
+  for(const input of $('simulation-fields').querySelectorAll('input')){
+    const value=reference.inputs[input.name];input.value=value==null?'':String(Number(value.toFixed(2)));input.dataset.referenceDisplay=input.value;
+  }
+  $('simulation-reference').textContent=`Valores observados: ${scenarioDate(reference.observation_timestamp)} · Origen: ${scenarioDate(reference.origin_timestamp)} · Objetivo: ${scenarioDate(reference.target_timestamp)} (Madrid).${reference.reference_is_stale?' La referencia está archivada: el resultado no representa una predicción para hoy.':''}`;
+  $('simulation-fields').disabled=false;
+}
+async function loadSimulation(){
+  $('simulation-fields').disabled=true;
+  try{showSimulationReference(await request('/simulation/context'));}
+  catch(error){simulationReference=null;$('simulation-reference').textContent=error.message;}
+}
+async function simulate(event){
+  event.preventDefault();if(!simulationReference)return;
+  const button=$('simulate-button'),result=$('simulation-result');button.disabled=true;
+  result.replaceChildren(node('p','empty','Calculando el escenario con el historial de referencia…'));
+  const values={};for(const input of $('simulation-fields').querySelectorAll('input'))if(input.value!==''&&(input.dataset.referenceDisplay===''||Number(input.value)!==Number(input.dataset.referenceDisplay)))values[input.name]=Number(input.value);
+  try{
+    const data=await request('/simulation/predict',{method:'POST',body:JSON.stringify({reference_forecast_id:simulationReference.reference_forecast_id,reference_input_sha256:simulationReference.reference_input_sha256,values})});
+    const readings=node('div','simulation-readings');
+    for(const[label,value]of [['Simulación',data.prediction],['Base recalculada',data.baseline_prediction],['Diferencia',data.difference_from_baseline]]){
+      const card=node('div','simulation-reading');card.append(node('span','',label),node('strong','',`${number(value)} µg/m³`));readings.append(card);
+    }
+    result.replaceChildren(node('p','historical-label','ESCENARIO HIPOTÉTICO · NO ES UN PRONÓSTICO ACTUAL'),readings,node('p','panel-note',`Para ${scenarioDate(data.target_timestamp)} · Madrid. ${data.modified_fields.length?'Se han modificado '+data.modified_fields.length+' valores de la hora de referencia.':'Sin cambios: coincide con la base recalculada.'}`));
+    result.append(node('p','panel-note','Se conserva el historial anterior. El resultado no cambia la predicción principal ni se guarda como un pronóstico emitido.'));
+  }catch(error){result.replaceChildren(node('p','warning',error.message));}
+  finally{button.disabled=false;}
+}
 // Reconsultar el backend mientras el panel está abierto, sin iniciar llamadas a Gemini.
 setInterval(()=>{if(!document.hidden&&currentData&&!$('refresh-button').disabled)refresh();},300000);
 async function analyze(question){const button=$('analyze-button'),result=$('assistant-result');button.disabled=true;button.textContent='Gemini está analizando…';result.replaceChildren(node('p','empty','Contrastando la pregunta con los datos del panel…'));
@@ -60,6 +90,9 @@ async function analyze(question){const button=$('analyze-button'),result=$('assi
   }catch(error){result.replaceChildren(node('p','empty',error.message));}finally{button.disabled=false;button.replaceChildren(document.createTextNode('Analizar con Gemini '),node('span','','✧'));}}
 $('current-date').textContent=new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',day:'numeric',month:'long',year:'numeric'}).format(new Date());
 $('refresh-button').addEventListener('click',refresh);$('assistant-form').addEventListener('submit',event=>{event.preventDefault();analyze();});
+$('simulation-form').addEventListener('submit',simulate);
+$('simulation-reset').addEventListener('click',()=>{$('simulation-result').replaceChildren();loadSimulation();});
 document.querySelectorAll('[data-question]').forEach(button=>button.addEventListener('click',()=>{$('question').value=button.dataset.question;analyze(button.dataset.question);}));
 document.querySelectorAll('nav a').forEach(link=>link.addEventListener('click',()=>{document.querySelectorAll('nav a').forEach(other=>other.classList.remove('active'));link.classList.add('active');}));
 refresh();
+loadSimulation();

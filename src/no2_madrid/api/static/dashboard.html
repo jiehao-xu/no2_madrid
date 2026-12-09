@@ -11,7 +11,7 @@
 <aside class="sidebar">
   <a class="brand" href="/dashboard" aria-label="Aire Madrid, inicio"><span class="brand-icon">a<span>·</span></span><span>Aire Madrid<small>OBSERVATORIO DE NO₂</small></span></a>
   <div class="nav-label">EXPLORA LOS DATOS</div>
-  <nav aria-label="Navegación principal"><a class="active" href="#overview"><span aria-hidden="true">◫</span> Vista general</a><a href="#evolution"><span aria-hidden="true">⌁</span> Evolución del NO₂</a><a href="#factors"><span aria-hidden="true">≋</span> Factores de predicción</a><a href="#assistant"><span aria-hidden="true">✧</span> Asistente Gemini</a></nav>
+  <nav aria-label="Navegación principal"><a class="active" href="#overview"><span aria-hidden="true">◫</span> Vista general</a><a href="#simulation"><span aria-hidden="true">↗</span> Simular predicción</a><a href="#evolution"><span aria-hidden="true">⌁</span> Evolución del NO₂</a><a href="#factors"><span aria-hidden="true">≋</span> Factores de predicción</a><a href="#assistant"><span aria-hidden="true">✧</span> Asistente Gemini</a></nav>
   <div class="side-note"><div class="city-symbol" aria-hidden="true">▥ ▥ ▤ ▥</div><strong>Una mirada al aire de Madrid.</strong><p>Datos de la ciudad, contexto para entenderlos.</p><span class="local-badge">MADRID · EUROPE/MADRID</span></div>
   <div class="sidebar-foot">Modelo XGBoost · horizonte 24 h<br><a href="/docs">Documentación de la API</a></div>
 </aside>
@@ -24,6 +24,24 @@
       <article class="forecast-card"><div class="card-head"><span>PREDICCIÓN DE NO₂</span><span class="pill">A 24 HORAS</span></div><div class="forecast-reading"><span id="forecast-value">—</span><span class="forecast-unit">µg/m³</span></div><p id="forecast-target">Cargando el instante objetivo…</p><div class="forecast-bottom"><span class="subtle">Media de la ciudad · un instante objetivo</span><span id="forecast-status" class="forecast-status">Consultando</span></div><svg class="skyline" viewBox="0 0 220 100" aria-hidden="true"><path d="M0 100V74H15V53H30V100M36 100V62H54V100M62 100V41H80V100M89 100V20H103V4H107V20H121V100M129 100V53H147V100M156 100V36H171V100M180 100V64H197V100M205 100V48H220V100"/></svg></article>
       <article class="metric-card"><div class="metric-label">ÚLTIMA OBSERVACIÓN <span class="mini-icon">◉</span></div><div class="metric-value"><span id="observed-value">—</span><small>µg/m³</small></div><p id="observation-time">Esperando datos</p><div class="metric-footer"><span id="observation-status">NO₂ medio entre estaciones</span></div></article>
       <article class="metric-card"><div class="metric-label">COBERTURA DE ESTACIONES <span class="mini-icon">▦</span></div><div class="metric-value"><span id="coverage-value">—</span><small>%</small></div><p id="station-count">Estaciones con mediciones válidas</p><div class="coverage-track"><span id="coverage-bar"></span></div><div class="metric-footer">Cobertura de la última observación</div></article>
+    </section>
+    <section class="panel simulation-panel" id="simulation">
+      <div class="section-heading"><div><p class="eyebrow">PRUEBA OTRO ESCENARIO</p><h2>Introduce valores y calcula una predicción</h2><p>Modifica la última hora de la referencia. El historial anterior completa las variables que necesita el modelo.</p></div><span class="small-chip">SIMULACIÓN · 24 H</span></div>
+      <p id="simulation-reference" class="panel-note" role="status">Cargando el historial de referencia…</p>
+      <form id="simulation-form">
+        <fieldset id="simulation-fields" disabled>
+          <div class="simulation-inputs">
+            <label for="sim-no2">NO₂ medio (µg/m³)<input id="sim-no2" name="no2_mean" type="number" min="0" max="500" step="any" placeholder="Conservar valor de referencia"></label>
+            <label for="sim-temperature">Temperatura (°C)<input id="sim-temperature" name="temperature_mean" type="number" min="-30" max="55" step="any" placeholder="Conservar valor de referencia"></label>
+            <label for="sim-wind">Velocidad del viento (m/s)<input id="sim-wind" name="wind_speed_mean" type="number" min="0" max="60" step="any" placeholder="Conservar valor de referencia"></label>
+            <label for="sim-humidity">Humedad (%)<input id="sim-humidity" name="humidity_mean" type="number" min="0" max="100" step="any" placeholder="Conservar valor de referencia"></label>
+            <label for="sim-pressure">Presión (hPa)<input id="sim-pressure" name="pressure_mean" type="number" min="800" max="1100" step="any" placeholder="Conservar valor de referencia"></label>
+          </div>
+          <div class="simulation-actions"><button id="simulate-button" type="submit" class="primary-button">Calcular simulación</button><button id="simulation-reset" type="button" class="outline-button">Restablecer referencia</button></div>
+        </fieldset>
+      </form>
+      <p class="panel-note">Dejar un campo vacío conserva su valor original. Al cambiar el NO₂ medio se ajustan proporcionalmente sus estadísticas de esa hora. Una simulación no demuestra causalidad y no sustituye al pronóstico archivado.</p>
+      <div id="simulation-result" class="simulation-result" aria-live="polite"></div>
     </section>
     <div class="content-grid">
       <div class="main-column">

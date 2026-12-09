@@ -994,6 +994,34 @@ servicio externo ni configura el arranque automático del planificador.
 
 ## Dashboard y asistente Gemini
 
+El apartado **Simular predicción** permite introducir NO₂ medio, temperatura,
+velocidad del viento, humedad y presión. Al cargar el formulario, el backend
+recupera la referencia archivada más reciente, su modelo y el historial necesario.
+Los valores se aplican sólo a la última hora de observación de esa referencia;
+el mismo feature engineering reconstruye las entradas y el modelo calcula el
+escenario a 24 horas. Los campos vacíos conservan el valor original.
+
+Se muestran la simulación, la base recalculada y su diferencia, con origen y
+objetivo explícitos en hora de Madrid. Si la referencia es antigua, el resultado
+sigue correspondiendo a esas fechas: no se presenta como pronóstico de hoy.
+Al modificar el NO₂ se escalan sus estadísticas de esa hora para mantenerlas
+coherentes; el resto del historial y la cobertura no se alteran. No demuestra
+causalidad y no guarda un nuevo forecast en el ledger ni cambia la predicción
+principal. Gemini sigue explicando la predicción archivada del panel.
+
+API: `GET /simulation/context` carga valores y huellas de referencia;
+`POST /simulation/predict` recibe esas huellas y un objeto `values` con los
+campos que se quieran modificar. Si la referencia cambia mientras se edita,
+devuelve 409 para que se vuelva a cargar el formulario. Los rangos se validan y
+se conservan los controles de calidad de inferencia. No descarga fuentes ni
+reentrena el modelo al simular.
+
+La [validación local del simulador](docs/evidence/simulation_validation.json)
+registra 160 tests correctos, una petición con el modelo real y el envío del
+formulario en Chrome en escritorio/móvil. En el ejemplo de referencia, cambiar
+NO₂ a 50 µg/m³, temperatura a 10 °C y viento a 3 m/s produjo 43,9 µg/m³ frente
+a una base de 29,3 µg/m³, conservando el pronóstico archivado y sus fechas.
+
 Proveedor: **Google Gemini API**. Modelo de referencia: **`gemini-3.1-flash-lite`**,
 configurable mediante `GOOGLE_MODEL`. Tarea: generar explicaciones en español
 sobre la predicción de NO₂, sus contribuciones SHAP y los horarios históricos.
