@@ -189,6 +189,32 @@ El código puede recuperar el estado incremental y generar paquetes nuevos, pero
 el workflow sólo se ejecuta manualmente y no publica. Render sigue con la
 instantánea fija; subir estos cambios no activa una publicación horaria.
 
+### Limitación del despliegue actual: actualización de datos
+
+La aplicación de Render carga una **instantánea fija de datos y predicciones**
+desde GitHub Releases. No ejecuta APScheduler ni la ingesta periódica. El botón
+**Actualizar datos** vuelve a consultar el backend; no descarga mediciones nuevas
+ni genera otro pronóstico. El simulador calcula escenarios con el historial
+disponible y conserva sus fechas de referencia, aunque sean antiguas.
+
+La pipeline local ya permite descargar datos, procesar únicamente los periodos
+nuevos o modificados y emitir predicciones mediante APScheduler. Para mantener
+ese flujo activo en la nube hace falta un proceso permanente independiente de
+la API y almacenamiento persistente compartido para los datos, los watermarks y
+el registro de predicciones. También hay que configurar reinicios y comprobar
+que el planificador se ejecuta y que la API recoge los resultados nuevos.
+
+El servicio **Render Free utilizado puede suspenderse por inactividad y no
+admite disco persistente**, por lo que el despliegue actual no proporciona esa
+arquitectura. Puede implantarse en un alojamiento de pago adecuado o en un
+servidor propio. Véanse las [limitaciones oficiales de Render Free](https://render.com/docs/free).
+Las peticiones periódicas a `/health` no sustituyen la ejecución de la pipeline.
+
+La actualización programada reutilizaría el modelo entrenado para generar
+pronósticos con observaciones recientes; **no implica reentrenar automáticamente
+el modelo**. La alternativa con GitHub Actions y publicación de paquetes también
+permanece desactivada, según la configuración documentada.
+
 | Entregable | Documento o comando |
 |---|---|
 | Preparar datos/modelo en otro equipo | [Reproducibilidad y paquete de demo](docs/REPRODUCIBILIDAD.md) |
