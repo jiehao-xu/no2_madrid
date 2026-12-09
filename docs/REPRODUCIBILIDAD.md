@@ -110,9 +110,9 @@ proceso independiente. Arrancar la API no inicia el planificador.
 
 ## 4. Contenedor
 
-Crear `.env` desde `.env.example` si no existe; configurar una clave de acceso
-`NO2_API_API_KEY` aleatoria de al menos 32 caracteres. Para Gemini, configurar
-también `GOOGLE_API_KEY` y `GOOGLE_MODEL`. Las dos claves son distintas.
+Crear `.env` desde `.env.example` si no existe. El panel tiene acceso público,
+sin contraseña. Para Gemini, configurar `GOOGLE_API_KEY` y `GOOGLE_MODEL` sólo
+en el servidor.
 
 ```powershell
 docker compose up --build -d
@@ -123,12 +123,9 @@ docker compose ps
 devuelve 503 y el panel indica que faltan datos: eso no equivale a una demo con
 modelo real. Importar primero el paquete o reconstruir los datos.
 
-El smoke autenticado lee la clave desde el entorno, no desde argumentos:
+El smoke del panel público no necesita clave:
 
 ```powershell
-# Introducir la clave sin incluirla en comandos que se guarden en el historial.
-$secret = Read-Host 'Clave de acceso de la API' -AsSecureString
-$env:NO2_API_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
 uv run --no-sync python scripts/smoke_api.py --expect-data
 ```
 

@@ -9,8 +9,8 @@ services:
     envVars:
       - key: NO2_API_ENVIRONMENT
         value: production
-      - key: NO2_API_API_KEY
-        generateValue: true
+      - key: NO2_API_PUBLIC_ACCESS
+        value: "true"
       - key: NO2_API_DOCS_ENABLED
         value: "false"
       - key: NO2_API_ALLOWED_HOSTS

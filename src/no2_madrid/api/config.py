@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     deployment_mode: Literal["operational", "snapshot", "scheduled"] = "operational"
     update_channel: Path | None = None
     api_key: SecretStr | None = None
+    public_access: bool = True
     cors_origins: list[str] = Field(default_factory=list)
     allowed_hosts: list[str] = Field(default_factory=lambda: ["localhost", "127.0.0.1", "[::1]", "testserver"])
     docs_enabled: bool = True
@@ -42,7 +43,7 @@ class Settings(BaseSettings):
         if self.api_key is not None and not self.api_key.get_secret_value().strip():
             self.api_key = None
         if self.environment == "production":
-            if self.api_key is None or len(self.api_key.get_secret_value()) < 32:
+            if not self.public_access and (self.api_key is None or len(self.api_key.get_secret_value()) < 32):
                 raise ValueError("En producción NO2_API_API_KEY debe tener al menos 32 caracteres")
             if "*" in self.allowed_hosts or "*" in self.cors_origins:
                 raise ValueError("En producción configura hosts y orígenes explícitos")

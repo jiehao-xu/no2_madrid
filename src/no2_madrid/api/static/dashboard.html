@@ -16,7 +16,7 @@
   <div class="sidebar-foot">Modelo XGBoost · horizonte 24 h<br><a href="/docs">Documentación de la API</a></div>
 </aside>
 <div class="workspace">
-  <header class="topbar"><div><span class="breadcrumb">MADRID / CALIDAD DEL AIRE</span><span class="topbar-title">Panel de predicción</span></div><div class="topbar-actions"><span id="current-date"></span><button class="icon-button" id="access-button" aria-label="Configurar acceso al panel">Acceso</button></div></header>
+  <header class="topbar"><div><span class="breadcrumb">MADRID / CALIDAD DEL AIRE</span><span class="topbar-title">Panel de predicción</span></div><div class="topbar-actions"><span id="current-date"></span></div></header>
   <main id="overview">
     <div class="page-heading"><div><p class="eyebrow">DATOS QUE AYUDAN A ENTENDER</p><h1>El aire de Madrid, con perspectiva.</h1><p class="subtitle">Consulta la predicción de NO₂ y descubre qué hay detrás del resultado.</p></div><button id="refresh-button" class="outline-button"><span aria-hidden="true">↻</span> Actualizar datos</button></div>
     <div id="warning" class="warning" role="status" hidden></div>
@@ -38,6 +38,5 @@
     <footer class="page-footer"><span>Aire Madrid · Datos agregados de la ciudad</span><span>NO₂ medio, no exposición personal ni índice oficial de calidad del aire.</span></footer>
   </main>
 </div>
-<dialog id="access-dialog"><form id="access-form"><h2>Acceso al panel</h2><p>Introduce la clave de acceso de la API si el servidor la requiere. No es la clave de Google.</p><label for="access-key">Clave del panel</label><input id="access-key" type="password" autocomplete="off"><div class="dialog-actions"><button type="button" class="outline-button" id="close-access">Cancelar</button><button type="submit" class="primary-button">Conectar</button></div><small>Se conserva sólo en la memoria de esta pestaña.</small></form></dialog>
 </body>
 </html>

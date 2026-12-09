@@ -24,8 +24,7 @@ su integridad antes de extraerlo. No utiliza una referencia variable como `lates
    la rama con `render.yaml`.
 3. Revisar el servicio `no2-madrid` y su plan antes de confirmar.
 4. Introducir `GOOGLE_API_KEY` cuando Render lo solicite; no guardarla en Git.
-5. Render genera `NO2_API_API_KEY`. Guardarla desde **Environment** para acceder
-   a los datos del dashboard mediante el botón **Acceso**.
+5. El dashboard tiene acceso público (`NO2_API_PUBLIC_ACCESS=true`), sin contraseña.
 6. Abrir la URL real asignada por Render una vez finalice el despliegue.
 
 El nombre declarado es una propuesta: la URL definitiva la asigna Render.
@@ -58,7 +57,7 @@ Variables del formulario:
 | Variable | Valor |
 |---|---|
 | `NO2_API_ENVIRONMENT` | `production` |
-| `NO2_API_API_KEY` | Generar una clave de al menos 32 caracteres |
+| `NO2_API_PUBLIC_ACCESS` | `true` |
 | `NO2_API_DOCS_ENABLED` | `false` |
 | `NO2_API_ALLOWED_HOSTS` | `["localhost","127.0.0.1"]` |
 | `NO2_API_PROCESSED_DIR` | `/app/data/processed` |
@@ -123,22 +122,19 @@ se relajan artificialmente los controles para aparentar datos actuales.
 
 ```bash
 # Primero arrancar la API/imagen o usar la URL real que indique Render.
-read -rs -p 'Clave de acceso a la API: ' NO2_API_API_KEY
-export NO2_API_API_KEY
-printf '\n'
 ./.venv/Scripts/python.exe scripts/smoke_api.py \
   --base-url https://TU-SERVICIO.onrender.com --expect-data
 ```
 
 La prueba verifica HTML/JS y acuerdo entre `/dashboard/data` y `/forecast`.
-No hace llamadas de pago a Gemini. La clave no se pasa como argumento ni se imprime.
+No hace llamadas a Gemini ni necesita una contraseña del panel.
 Si ya han pasado más de 48 horas desde las últimas observaciones, actualizar la
 instantánea antes de una demo: el smoke exige observaciones recientes para la gráfica.
 Para verificar deliberadamente un archivo antiguo en CI, añadir
 `--allow-archived-snapshot`: se consultan sus fechas archivadas sin hacer pasar
 la instantánea por una fuente actualizada.
 
-En la interfaz, introducir la clave con **Acceso** y pulsar **Analizar con Gemini**
+En la interfaz, pulsar **Analizar con Gemini** directamente
 para comprobar el proveedor real. `/docs` está desactivado en la configuración
 de producción suministrada; el dashboard sigue disponible en `/`.
 

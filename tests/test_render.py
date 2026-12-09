@@ -32,7 +32,7 @@ class RenderStartupTests(unittest.TestCase):
                 server_command({"PORT": value})
 
     def test_invalid_production_config_does_not_log_provider_credentials(self):
-        with patch.dict(os.environ, {"NO2_API_ENVIRONMENT":"production", "NO2_API_API_KEY":"short-secret",
+        with patch.dict(os.environ, {"NO2_API_ENVIRONMENT":"production", "NO2_API_PUBLIC_ACCESS":"false", "NO2_API_API_KEY":"short-secret",
                                      "GOOGLE_API_KEY":"never-log-this-provider-key", "NO2_API_BOOTSTRAP_BUNDLE":""}), \
              patch("no2_madrid.delivery.serve.os.execv") as execute, \
              self.assertLogs("no2_madrid.delivery.serve", level="ERROR") as captured:

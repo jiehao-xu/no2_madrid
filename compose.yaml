@@ -5,7 +5,8 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       NO2_API_ENVIRONMENT: production
-      NO2_API_API_KEY: ${NO2_API_API_KEY:?Configura una clave API de al menos 32 caracteres}
+      NO2_API_PUBLIC_ACCESS: ${NO2_API_PUBLIC_ACCESS:-true}
+      NO2_API_API_KEY: ${NO2_API_API_KEY:-}
       NO2_API_DOCS_ENABLED: "false"
       NO2_API_ALLOWED_HOSTS: '["localhost","127.0.0.1"]'
       AI_PROVIDER: ${AI_PROVIDER:-google}

@@ -1,14 +1,13 @@
 "use strict";
-let accessKey = "", currentData = null;
+let currentData = null;
 const $ = id => document.getElementById(id);
 const nf = new Intl.NumberFormat("es-ES", {maximumFractionDigits: 1, minimumFractionDigits: 1});
 const date = value => new Intl.DateTimeFormat("es-ES", {timeZone:"Europe/Madrid", day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value));
 function node(tag, className, text) { const el=document.createElement(tag); if(className)el.className=className; if(text!==undefined)el.textContent=text; return el; }
 function number(value) {return typeof value==="number"&&Number.isFinite(value)?nf.format(value):"—";}
 async function request(path, options={}) {
-  const headers={...(options.body?{"Content-Type":"application/json"}:{}),...(accessKey?{"X-API-Key":accessKey}:{})};
+  const headers=options.body?{"Content-Type":"application/json"}:{};
   const response=await fetch(path,{...options,headers});
-  if(response.status===401){ if(!$('access-dialog').open)$('access-dialog').showModal(); throw new Error("Introduce la clave de acceso del panel."); }
   const data=await response.json(); if(!response.ok)throw new Error(data.message||"No se pudieron consultar los datos."); return data;
 }
 function render(data) {
@@ -63,6 +62,4 @@ $('current-date').textContent=new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/
 $('refresh-button').addEventListener('click',refresh);$('assistant-form').addEventListener('submit',event=>{event.preventDefault();analyze();});
 document.querySelectorAll('[data-question]').forEach(button=>button.addEventListener('click',()=>{$('question').value=button.dataset.question;analyze(button.dataset.question);}));
 document.querySelectorAll('nav a').forEach(link=>link.addEventListener('click',()=>{document.querySelectorAll('nav a').forEach(other=>other.classList.remove('active'));link.classList.add('active');}));
-$('access-button').addEventListener('click',()=>$('access-dialog').showModal());$('close-access').addEventListener('click',()=>$('access-dialog').close());
-$('access-form').addEventListener('submit',event=>{event.preventDefault();accessKey=$('access-key').value;$('access-key').value='';$('access-dialog').close();refresh();});
 refresh();

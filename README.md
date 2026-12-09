@@ -135,8 +135,8 @@ se comunica su indisponibilidad y el pronóstico sigue visible. No se etiqueta
 una plantilla o una respuesta simulada como análisis real.
 
 En producción, configurar las variables en el servicio de alojamiento; no
-subir `.env`. La clave `NO2_API_API_KEY` protege el acceso al panel y es distinta
-de la de Google. Ver [AI_USAGE.md](AI_USAGE.md) para proveedor, tarea y modelo.
+subir `.env`. El panel es público y no pide contraseña. La clave de Google sigue
+sólo en el servidor. Ver [AI_USAGE.md](AI_USAGE.md) para proveedor, tarea y modelo.
 
 ### Reconstruir datos y entrenamiento completos
 
@@ -916,14 +916,15 @@ el directorio procesado, hosts permitidos, orígenes CORS, documentación, loggi
 latencia de observaciones y umbrales de antigüedad. CORS está desactivado por
 defecto; sólo se habilitan los orígenes explícitamente configurados.
 
-En producción, `NO2_API_ENVIRONMENT=production` exige una clave API de al menos
-32 caracteres y rechaza comodines de hosts/CORS. Las rutas de datos requieren
-la cabecera `X-API-Key`; los endpoints de salud son públicos. Generar la clave
-y guardarla únicamente en el entorno o en `.env`, que está excluido de Git:
+Por defecto, `NO2_API_PUBLIC_ACCESS=true`: dashboard, datos y asistente se usan
+sin contraseña, aunque quede una antigua `NO2_API_API_KEY` configurada en Render.
+Producción sigue rechazando comodines de hosts/CORS. Para una API privada opcional,
+establecer `NO2_API_PUBLIC_ACCESS=false` y una clave de al menos 32 caracteres:
 
 ```powershell
 $env:NO2_API_API_KEY = & .venv/Scripts/python.exe -c 'import secrets; print(secrets.token_urlsafe(32))'
 $env:NO2_API_ENVIRONMENT = 'production'
+$env:NO2_API_PUBLIC_ACCESS = 'false'
 ```
 
 Después de iniciar Uvicorn con ese entorno:
@@ -932,8 +933,8 @@ Después de iniciar Uvicorn con ese entorno:
 Invoke-RestMethod http://127.0.0.1:8000/forecast -Headers @{'X-API-Key'=$env:NO2_API_API_KEY}
 ```
 
-En desarrollo la clave es opcional; si se configura, también se exige en las
-rutas de datos. Para acceso remoto, configurar el dominio permitido y un proxy
+El modo privado utiliza la cabecera `X-API-Key`; el dashboard público no incluye
+formulario de acceso. Para acceso remoto, configurar el dominio permitido y un proxy
 con HTTPS. Los comandos y Compose suministrados sólo publican el puerto en
 localhost. El estado de salud informa de disponibilidad de datos; no acredita
 por sí solo que el proceso de APScheduler siga vivo.
@@ -951,10 +952,9 @@ autenticación, errores, middleware, CORS y ocultación de datos privados en log
 El grupo `dev` instala `httpx2`, utilizado por el TestClient de Starlette instalado.
 
 `Dockerfile` y `compose.yaml` preparan una ejecución con usuario sin privilegios,
-reinicio automático, healthcheck, documentación desactivada y clave obligatoria:
+reinicio automático, healthcheck, documentación desactivada y acceso público:
 
 ```powershell
-# Establecer primero NO2_API_API_KEY en el entorno o en .env.
 docker compose up --build -d
 docker compose logs -f api
 docker compose down
@@ -998,9 +998,8 @@ El navegador usa `POST /assistant/analyze` y el servidor llama a Gemini con
 un resumen del pronóstico, observación, contribuciones verificadas y perfil
 histórico. Se envían esos datos agregados a Google cuando se solicita un análisis;
 no se envían credenciales ni archivos completos. Se admite también `GEMINI_API_KEY`.
-La clave de acceso `NO2_API_API_KEY` sigue siendo independiente de la de Google:
-si la API la exige, se introduce con el botón **Acceso** y sólo se conserva en
-la memoria de la pestaña. Compose pasa las variables del proveedor al contenedor.
+No se pide una clave al visitante del panel. `GOOGLE_API_KEY` permanece en el
+servidor. Compose pasa las variables del proveedor al contenedor.
 
 El asistente se ejecuta al pulsar **Analizar con Gemini** o una pregunta sugerida.
 Devuelve explicación, contexto de horarios y limitaciones en JSON validado.

@@ -30,7 +30,7 @@ def get_now() -> datetime:
 
 def require_api_key(settings: Annotated[Settings, Depends(get_settings)],
                     key: Annotated[str | None, Security(api_key_header)] = None):
-    if settings.api_key is not None:
+    if not settings.public_access and settings.api_key is not None:
         expected = settings.api_key.get_secret_value().encode("utf-8")
         if key is None or not hmac.compare_digest(key.encode("utf-8"), expected):
             raise Unauthorized()

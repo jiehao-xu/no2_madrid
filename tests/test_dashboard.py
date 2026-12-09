@@ -94,10 +94,20 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("private-key-details", response.text)
 
     def test_protected_dashboard_data_and_assistant(self):
+        self.settings.public_access = False
         self.settings.api_key=SecretStr("access-key")
         self.assertEqual(self.client.get("/dashboard").status_code, 200)
         self.assertEqual(self.client.get("/dashboard/data").status_code, 401)
         self.assertEqual(self.client.post("/assistant/analyze", json={}).status_code, 401)
+
+    def test_public_dashboard_has_no_password_and_assistant_is_accessible(self):
+        self.settings.api_key = SecretStr("old-render-key")
+        self.settings.ai_provider = "mock"
+        page = self.client.get("/dashboard")
+        self.assertNotIn('id="access-dialog"', page.text)
+        self.assertNotIn('id="access-button"', page.text)
+        self.assertEqual(self.client.get("/dashboard/data").status_code, 200)
+        self.assertEqual(self.client.post("/assistant/analyze", json={"question": "Explica el resultado"}).status_code, 200)
 
     def test_explicit_mock_is_labelled_and_does_not_call_google(self):
         assistant_service.CACHE.clear()

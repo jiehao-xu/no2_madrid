@@ -121,6 +121,7 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.client.get("/health").status_code, 200)
 
     def test_api_key_protects_data_but_not_liveness(self):
+        self.settings.public_access = False
         self.settings.api_key = Settings(_env_file=None, api_key="test-key").api_key
         for path in ["/forecast", "/observations", "/pipeline/status"]:
             self.assertEqual(self.client.get(path).status_code, 401)
@@ -149,9 +150,18 @@ class APITests(unittest.TestCase):
         self.assertIn("request_id", missing.json())
 
     def test_openapi_documents_security_and_responses(self):
+        self.settings.public_access = False
         document = self.client.get("/openapi.json").json()
         self.assertEqual(document["paths"]["/forecast"]["get"]["security"], [{"APIKeyHeader": []}])
         self.assertIn("ForecastResponse", document["components"]["schemas"])
+
+    def test_public_access_ignores_old_render_api_key(self):
+        self.settings.api_key = Settings(_env_file=None, api_key="old-render-key").api_key
+        self.assertEqual(self.client.get("/forecast").status_code, 200)
+        self.assertEqual(self.client.get("/observations").status_code, 200)
+        self.assertNotEqual(self.client.get("/pipeline/status").status_code, 401)
+        document = self.client.get("/openapi.json").json()
+        self.assertNotIn("security", document["paths"]["/forecast"]["get"])
 
     def test_cors_and_host_validation(self):
         settings = Settings(_env_file=None, cors_origins=["https://dashboard.example.test"])
@@ -224,9 +234,13 @@ class APITests(unittest.TestCase):
 
 
 class SettingsTests(unittest.TestCase):
+    def test_production_public_access_needs_no_panel_key(self):
+        settings = Settings(_env_file=None, environment="production")
+        self.assertTrue(settings.public_access)
+
     def test_production_requires_secret_and_explicit_hosts(self):
         with self.assertRaises(ValidationError):
-            Settings(_env_file=None, environment="production")
+            Settings(_env_file=None, environment="production", public_access=False)
         with self.assertRaises(ValidationError):
             Settings(_env_file=None, environment="production", api_key="x"*32, allowed_hosts=["*"])
         configured = Settings(_env_file=None, environment="production", api_key="x"*32)

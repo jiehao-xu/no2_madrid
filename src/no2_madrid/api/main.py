@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import RedirectResponse
 from pathlib import Path
 from starlette.exceptions import HTTPException
@@ -34,7 +35,8 @@ def create_app(settings: Settings | None = None):
             logger.addHandler(handler)
         logger.setLevel(settings.log_level)
         logger.propagate = False
-        logger.info("api_started environment=%s authentication=%s", settings.environment, settings.api_key is not None)
+        logger.info("api_started environment=%s authentication=%s", settings.environment,
+                    not settings.public_access and settings.api_key is not None)
         task = None
         if settings.update_channel is not None:
             from no2_madrid.delivery.channel import SnapshotChannel, follow_channel
@@ -55,6 +57,18 @@ def create_app(settings: Settings | None = None):
                   openapi_url="/openapi.json" if settings.docs_enabled else None,
                   responses={code: {"model": ErrorResponse} for code in [401, 404, 422, 500, 503]})
     app.state.settings = settings
+    def openapi_schema():
+        if app.openapi_schema is None:
+            schema = get_openapi(title=app.title, version=app.version, description=app.description, routes=app.routes)
+            if settings.public_access:
+                for path in schema["paths"].values():
+                    for operation in path.values():
+                        if isinstance(operation, dict):
+                            operation.pop("security", None)
+                schema.get("components", {}).pop("securitySchemes", None)
+            app.openapi_schema = schema
+        return app.openapi_schema
+    app.openapi = openapi_schema
     app.add_exception_handler(APIError, api_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(HTTPException, http_error_handler)
